@@ -19,7 +19,7 @@ Intelligent personal nutrition and food recommendation platform for India. It tr
 
 ## Stack
 
-React 19 · TypeScript · Vite · Tailwind · TanStack Query · Zustand · React Hook Form · Zod — FastAPI · SQLAlchemy 2 · Alembic · Pydantic v2 · PostgreSQL · Redis — Docker Compose · GitHub Actions — Pytest · Vitest · Playwright
+React 19 · TypeScript · Vite · Tailwind · TanStack Query · Zustand · React Hook Form · Zod — FastAPI · SQLAlchemy 2 · Alembic · Pydantic v2 · PostgreSQL · Redis — Docker Compose — Pytest · Vitest
 
 ## Quick start
 
@@ -27,6 +27,8 @@ React 19 · TypeScript · Vite · Tailwind · TanStack Query · Zustand · React
 cp .env.example .env
 docker compose up --build
 ```
+
+The Docker stack has not been tested yet.
 
 Or run each part directly — see [AGENTS.md](AGENTS.md#commands) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -46,5 +48,5 @@ Or run each part directly — see [AGENTS.md](AGENTS.md#commands) and [docs/DEPL
 
 ## How this repo is built
 
-Built agentically with Claude Code using a Lead → Worker → Reviewer workflow: the lead writes the contracts in `docs/`, backend and frontend agents implement them on separate branches, and every change lands through a reviewed pull request with passing CI. Rules for agents live in [AGENTS.md](AGENTS.md).
+Built agentically with Claude Code using a Lead → Worker → Reviewer workflow: the lead writes the contracts in `docs/`, backend and frontend agents implement them on separate branches, and changes land through pull requests. GitHub Actions is not enabled yet: tests are run locally before merging, and the lead reviews selected high-risk code rather than every line. Rules for agents live in [AGENTS.md](AGENTS.md).
 
