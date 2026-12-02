@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     jwt_access_ttl_minutes: int = 30
     jwt_refresh_ttl_days: int = 14
     password_reset_ttl_minutes: int = 30
+    public_web_url: str = "http://localhost:5173"
     bcrypt_rounds: int = Field(default=12, ge=4, le=16)
 
     field_encryption_key: str | None = None
@@ -47,6 +48,14 @@ class Settings(BaseSettings):
 
     # Only local JWT auth is implemented; Supabase validation is an open item (ISSUES_AND_FIXES).
     auth_provider: Literal["local"] = "local"
+
+    # Outbound email. Without smtp_host, messages stay in a small in-memory outbox.
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_security: Literal["starttls", "ssl"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: str | None = Field(default=None, repr=False)
+    smtp_from: str | None = None
 
     rate_limit_enabled: bool = True
     rate_limit_auth_per_minute: int = 20
@@ -91,6 +100,8 @@ class Settings(BaseSettings):
                 raise ValueError("JWT_SECRET must be set to a strong value in production")
             if not self.field_encryption_key:
                 raise ValueError("FIELD_ENCRYPTION_KEY must be set in production")
+        if self.smtp_host and not self.smtp_from:
+            raise ValueError("SMTP_FROM must be set when SMTP_HOST is set")
         return self
 
     def resolved_jwt_secret(self) -> str:
