@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.api.deps import CurrentUser, DbSession
 from app.schemas.food import (
@@ -20,6 +21,8 @@ from app.services.ledger.daily import build_ledger
 from app.services.ledger.parse import parse_text
 from app.services.profile import ensure_profile, local_today
 
+Ack = Annotated[bool, Query(description="Log even though it conflicts with a listed allergy")]
+
 router = APIRouter(prefix="/logs", tags=["logs"])
 ledger_router = APIRouter(prefix="/ledger", tags=["ledger"])
 
@@ -31,14 +34,23 @@ def list_logs(user: CurrentUser, db: DbSession, date: date | None = None) -> lis
 
 
 @router.post("", response_model=FoodLogOut, status_code=status.HTTP_201_CREATED)
-def create_log(body: FoodLogCreate, user: CurrentUser, db: DbSession) -> FoodLogOut:
+def create_log(
+    body: FoodLogCreate, user: CurrentUser, db: DbSession, acknowledge_allergens: Ack = False
+) -> FoodLogOut:
+    if body.status == "confirmed":
+        item = log_service.safety_item_for(db, body.food_id, body.custom_name)
+        log_service.require_allergy_ack(db, user, [item], acknowledge_allergens)
     log = log_service.create_log(db, user, body)
     db.commit()
     return log_service.to_out(log)
 
 
 @router.post("/repeat", response_model=list[FoodLogOut], status_code=status.HTTP_201_CREATED)
-def repeat(body: RepeatIn, user: CurrentUser, db: DbSession) -> list[FoodLogOut]:
+def repeat(
+    body: RepeatIn, user: CurrentUser, db: DbSession, acknowledge_allergens: Ack = False
+) -> list[FoodLogOut]:
+    sources = log_service.repeat_sources(db, user, body.source_date, body.meal_period)
+    log_service.require_allergy_ack(db, user, log_service.log_safety_items(db, sources), acknowledge_allergens)
     logs = log_service.repeat_logs(db, user, body.source_date, body.meal_period)
     db.commit()
     return [log_service.to_out(log) for log in logs]
@@ -51,8 +63,13 @@ def parse(body: ParseTextIn, user: CurrentUser, db: DbSession) -> ParseTextOut:
 
 
 @router.patch("/{log_id}", response_model=FoodLogOut)
-def patch_log(log_id: uuid.UUID, body: FoodLogPatch, user: CurrentUser, db: DbSession) -> FoodLogOut:
-    log = log_service.patch_log(db, log_service.get_log(db, user.id, log_id), body)
+def patch_log(
+    log_id: uuid.UUID, body: FoodLogPatch, user: CurrentUser, db: DbSession, acknowledge_allergens: Ack = False
+) -> FoodLogOut:
+    log = log_service.get_log(db, user.id, log_id)
+    if body.status == "confirmed" and log.status == "draft":
+        log_service.require_allergy_ack(db, user, log_service.log_safety_items(db, [log]), acknowledge_allergens)
+    log = log_service.patch_log(db, log, body)
     db.commit()
     return log_service.to_out(log)
 
@@ -65,8 +82,13 @@ def delete_log(log_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Response:
 
 
 @router.post("/{log_id}/confirm", response_model=FoodLogOut)
-def confirm(log_id: uuid.UUID, user: CurrentUser, db: DbSession) -> FoodLogOut:
-    log = log_service.confirm_log(db, log_service.get_log(db, user.id, log_id))
+def confirm(
+    log_id: uuid.UUID, user: CurrentUser, db: DbSession, acknowledge_allergens: Ack = False
+) -> FoodLogOut:
+    log = log_service.get_log(db, user.id, log_id)
+    if log.status == "draft":
+        log_service.require_allergy_ack(db, user, log_service.log_safety_items(db, [log]), acknowledge_allergens)
+    log = log_service.confirm_log(db, log)
     db.commit()
     return log_service.to_out(log)
 

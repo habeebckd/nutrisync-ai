@@ -44,6 +44,11 @@ class RecipeDetail(RecipeSummary):
     ingredients: list[RecipeIngredientOut]
 
 
+class RecipeLogIn(Schema):
+    servings: float = Field(default=1, gt=0, le=20)
+    meal_period: MealPeriod | None = None
+
+
 class PantryIn(Schema):
     food_id: uuid.UUID | None = None
     name: str | None = Field(default=None, min_length=1, max_length=200)

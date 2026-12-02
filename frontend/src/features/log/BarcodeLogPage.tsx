@@ -12,8 +12,9 @@ import { SafetyAlert } from '@/features/foods/pages';
 import { errorMessage } from '@/lib/api/client';
 import { foodsApi, logsApi } from '@/lib/api/endpoints';
 import { invalidateAfterFoodLog } from '@/lib/api/queryKeys';
+import { askAllergy } from '@/stores/allergyConfirm';
 import { toast } from '@/stores/ui';
-import type { Nutrients } from '@/types/api';
+import type { CreateFoodLogRequest, Nutrients } from '@/types/api';
 import { LogNav } from './LogNav';
 
 interface Detector {
@@ -95,15 +96,23 @@ export function BarcodeLogPage() {
   const nutrients = product && validAmount ? scalePer100(product.per_100, grams) : null;
 
   const log = useMutation({
-    mutationFn: () =>
-      logsApi.create({
+    mutationFn: async () => {
+      // The server checks the name again, but only the lookup knows the product's allergens.
+      const conflicts = product!.safety.reasons.filter((r) => /allergy|intolerance/i.test(r));
+      const acknowledged = conflicts.length > 0;
+      if (acknowledged && !(await askAllergy(conflicts))) return null;
+      const body: CreateFoodLogRequest = {
         custom_name: product!.brand ? `${product!.name} (${product!.brand})`.slice(0, 200) : product!.name,
         custom_nutrients: nutrients!,
         quantity: grams,
         unit,
         status: 'confirmed',
-      }),
-    onSuccess: () => {
+        source: 'barcode',
+      };
+      return logsApi.create(body, { acknowledged });
+    },
+    onSuccess: (saved) => {
+      if (!saved) return;
       void invalidateAfterFoodLog(qc);
       toast({ title: 'Logged', variant: 'success' });
       lookup.reset();

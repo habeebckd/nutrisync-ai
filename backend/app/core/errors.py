@@ -72,6 +72,11 @@ class SafetyBlocked(AppError):
     code, status_code, default_message = "SAFETY_BLOCKED", 422, "Blocked by safety rules"
 
 
+class AllergyConfirmationRequired(AppError):
+    code, status_code = "ALLERGY_CONFIRMATION_REQUIRED", 409
+    default_message = "This food conflicts with an allergy you listed. Confirm to log it anyway."
+
+
 class SupervisionRequired(AppError):
     code, status_code = "SUPERVISION_REQUIRED", 422
     default_message = "Please follow targets from your doctor or dietitian."

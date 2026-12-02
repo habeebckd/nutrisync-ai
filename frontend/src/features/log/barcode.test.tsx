@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { API, server } from '@/test/server';
 import { renderRoute, signIn } from '@/test/utils';
+import { AllergyConfirmDialog } from './AllergyConfirmDialog';
 import { BarcodeLogPage, scalePer100 } from './BarcodeLogPage';
 
 const product = {
@@ -31,7 +32,7 @@ describe('barcode logging', () => {
         return HttpResponse.json({ id: 'l1' }, { status: 201 });
       }),
     );
-    const { user } = renderRoute(<BarcodeLogPage />);
+    const { user } = renderRoute(<><BarcodeLogPage /><AllergyConfirmDialog /></>);
     await user.type(screen.getByLabelText('Barcode number'), '3017620422003');
     await user.click(screen.getByRole('button', { name: 'Find product' }));
     expect(await screen.findByText('Not suitable for you')).toBeInTheDocument();
@@ -43,6 +44,10 @@ describe('barcode logging', () => {
     expect(screen.getByRole('button', { name: 'Log this' })).toBeDisabled();
     await user.type(amount, '50');
     await user.click(screen.getByRole('button', { name: 'Log this' }));
+    await user.click(await screen.findByRole('button', { name: 'Do not log' }));
+    expect(body).toBeUndefined();
+    await user.click(screen.getByRole('button', { name: 'Log this' }));
+    await user.click(await screen.findByRole('button', { name: 'Log it anyway' }));
     await waitFor(() =>
       expect(body).toEqual({
         custom_name: 'Spread (Brand)',
@@ -50,6 +55,7 @@ describe('barcode logging', () => {
         quantity: 50,
         unit: 'g',
         status: 'confirmed',
+        source: 'barcode',
       }),
     );
   });

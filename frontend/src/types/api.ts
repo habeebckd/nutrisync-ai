@@ -318,6 +318,8 @@ export interface FoodLog {
   confidence: Confidence;
 }
 
+export type LogInputSource = 'manual' | 'ai_text' | 'photo' | 'receipt' | 'voice' | 'barcode';
+
 export interface CreateFoodLogRequest {
   food_id?: string;
   custom_name?: string;
@@ -328,6 +330,7 @@ export interface CreateFoodLogRequest {
   unit: string;
   consumed_fraction?: number;
   status?: LogStatus;
+  source?: LogInputSource;
 }
 
 export type UpdateFoodLogRequest = Partial<
@@ -345,6 +348,7 @@ export interface FoodLogDraft {
   nutrients?: Nutrients | null;
   confidence: Confidence;
   matched_text?: string;
+  warnings?: string[];
 }
 
 export interface ParseTextResponse {

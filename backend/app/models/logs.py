@@ -10,7 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, CreatedAt, Timestamps, UUIDPk
 from app.db.types import JSONType, UTCDateTime, utcnow
 
-LOG_SOURCES = ("manual", "ai_text", "photo", "voice", "barcode", "order", "recipe")
+LOG_SOURCES = ("manual", "ai_text", "photo", "receipt", "voice", "barcode", "order", "recipe")
 LOG_STATUSES = ("draft", "confirmed")
 
 

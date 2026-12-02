@@ -7,14 +7,17 @@ import uuid
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFound
+from app.core.errors import NotFound, ValidationFailed
 from app.models.food import Food
+from app.models.logs import FoodLog
 from app.models.recipe import PantryItem, Recipe
 from app.models.user import User
-from app.schemas.common import Nutrients
-from app.schemas.kitchen import RecipeDetail, RecipeIngredientOut, RecipeSummary
+from app.schemas.common import Nutrients, NutrientsIn
+from app.schemas.food import FoodLogCreate
+from app.schemas.kitchen import RecipeDetail, RecipeIngredientOut, RecipeLogIn, RecipeSummary
 from app.services.diet import diet_allows
 from app.services.foods import ingredient_names, per_100g
+from app.services.ledger.logs import create_log
 from app.services.nutrition.conversion import NUTRIENT_KEYS
 from app.services.profile import ensure_profile, local_today
 from app.services.safety.engine import SafetyContext, SafetyItem, build_context, evaluate
@@ -138,6 +141,31 @@ def list_recipes(
     if use_pantry:
         out.sort(key=lambda r: (-r.pantry_match, r.title))
     return out
+
+
+def log_servings(db: Session, user: User, recipe: Recipe, data: RecipeLogIn) -> FoodLog:
+    if not recipe.ingredients:
+        raise ValidationFailed("This recipe has no ingredients to calculate from")
+    per_serving, confidence = nutrition_per_serving(recipe, recipe_foods(db, recipe))
+    scaled = {k: None if v is None else round(v * data.servings, 1) for k, v in per_serving.items()}
+    return create_log(
+        db,
+        user,
+        FoodLogCreate(
+            custom_name=recipe.title[:200],
+            custom_nutrients=NutrientsIn(**scaled),
+            quantity=data.servings,
+            unit="piece",  # one piece is one serving
+            meal_period=data.meal_period,
+        ),
+        source="recipe",
+        extra={
+            "data_source": DATA_SOURCE,
+            "confidence": confidence,
+            "recipe_id": str(recipe.id),
+            "serving": {"unit": "piece", "label": "serving"},
+        },
+    )
 
 
 def recipe_detail(db: Session, user: User, recipe_id: uuid.UUID, servings: float | None) -> RecipeDetail:
