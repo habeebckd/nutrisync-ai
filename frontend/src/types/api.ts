@@ -269,10 +269,11 @@ export interface FoodDetail extends FoodSummary {
   verified_at?: string | null;
 }
 
-/** Inferred safety evaluation for the current user. */
+/** Safety evaluation for the current user. */
 export interface SafetyResult {
   food_id?: string;
-  decision: 'allow' | 'warn' | 'exclude' | 'escalate';
+  verdict: 'ok' | 'warn' | 'exclude';
+  escalate: boolean;
   reasons: string[];
   warnings: string[];
   requires_supervision?: boolean;
@@ -546,6 +547,7 @@ export interface Order {
   delivery_address_label: string;
   total_inr: number | null;
   payment_method: string | null;
+  payment_methods_available?: string[];
   is_mock: boolean;
   confirmed_at: string | null;
   created_at: string;
