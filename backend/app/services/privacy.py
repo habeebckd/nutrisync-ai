@@ -14,7 +14,7 @@ from app.ai.assistant import conversations
 from app.core.config import get_settings
 from app.core.security import hash_password
 from app.db.base import Base
-from app.models.admin import AIUsage, NotificationPreference
+from app.models.admin import AIUsage, NotificationPreference, PushSubscription, ReminderDelivery
 from app.models.logs import BodyMetric, FavouriteMeal, FoodLog, WaterLog
 from app.models.nutrition import NutritionTarget
 from app.models.order import Order, ProviderConnection
@@ -66,7 +66,7 @@ def export_data(db: Session, user: User) -> dict[str, Any]:
 def delete_account(db: Session, user: User, ip: str | None) -> None:
     """Soft delete. Access, health data, identity and provider links go now; the rest at purge."""
     now = datetime.now(UTC)
-    for model in (RefreshToken, HealthProfile, UserAllergy, ProviderConnection):
+    for model in (RefreshToken, HealthProfile, UserAllergy, ProviderConnection, PushSubscription, ReminderDelivery):
         db.execute(delete(model).where(model.user_id == user.id))
     db.execute(update(Consent).where(Consent.user_id == user.id, Consent.revoked_at.is_(None)).values(revoked_at=now))
     user.is_active = False

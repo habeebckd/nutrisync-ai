@@ -25,7 +25,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import Engine  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
-from sqlalchemy.pool import StaticPool  # noqa: E402
+from sqlalchemy.pool import NullPool, StaticPool  # noqa: E402
 
 import app.models  # noqa: E402,F401
 from app.core.rate_limit import limiter  # noqa: E402
@@ -36,7 +36,11 @@ from app.main import create_app  # noqa: E402
 
 @pytest.fixture
 def engine() -> Iterator[Engine]:
-    eng = build_engine("sqlite://", poolclass=StaticPool)
+    url = os.environ.get("TEST_DATABASE_URL", "sqlite://")
+    eng = build_engine(url, poolclass=StaticPool if url == "sqlite://" else NullPool)
+    if url != "sqlite://":  # the test database is wiped: never point this at real data
+        assert eng.url.database == "nutrisync_test"
+        Base.metadata.drop_all(eng)
     Base.metadata.create_all(eng)
     yield eng
     eng.dispose()

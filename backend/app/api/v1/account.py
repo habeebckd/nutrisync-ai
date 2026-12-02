@@ -9,9 +9,11 @@ from fastapi import APIRouter, Query, Request, Response, status
 from pydantic import Field, field_serializer
 
 from app.api.deps import CurrentUser, DbSession, client_ip
+from app.core.config import get_settings
 from app.models.admin import NotificationPreference
 from app.schemas.common import ResponseSchema, Schema
 from app.services import privacy
+from app.services import push
 from app.services import reminders
 from app.services.analytics import AnalyticsSummary, summary
 
@@ -81,6 +83,43 @@ class DueReminders(ResponseSchema):
 def due(user: CurrentUser, db: DbSession) -> DueReminders:
     prefs, items = reminders.reminders_for(db, user)
     return DueReminders(max_per_day=prefs.max_per_day, items=[ReminderOut.model_validate(i) for i in items])
+
+
+class PushKeys(Schema):
+    p256dh: str = Field(min_length=80, max_length=200, pattern=r"^[A-Za-z0-9_=-]+$")
+    auth: str = Field(min_length=16, max_length=100, pattern=r"^[A-Za-z0-9_=-]+$")
+
+
+class PushIn(Schema):
+    endpoint: str = Field(max_length=1000)
+    keys: PushKeys
+
+
+class PushOffIn(Schema):
+    endpoint: str = Field(max_length=1000)
+
+
+class PushStatus(ResponseSchema):
+    available: bool
+    public_key: str | None
+
+
+@notifications_router.get("/push", response_model=PushStatus)
+def push_status(_user: CurrentUser) -> PushStatus:
+    on = push.available()
+    return PushStatus(available=on, public_key=get_settings().vapid_public_key if on else None)
+
+
+@notifications_router.post("/push", status_code=status.HTTP_204_NO_CONTENT)
+def push_on(body: PushIn, user: CurrentUser, db: DbSession) -> Response:
+    push.subscribe(db, user, body.endpoint, body.keys.p256dh, body.keys.auth)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@notifications_router.delete("/push", status_code=status.HTTP_204_NO_CONTENT)
+def push_off(body: PushOffIn, user: CurrentUser, db: DbSession) -> Response:
+    push.unsubscribe(db, user, body.endpoint)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @privacy_router.get("/export")

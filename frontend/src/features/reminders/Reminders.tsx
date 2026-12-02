@@ -35,7 +35,7 @@ export function allowedReminders(items: Reminder[], shown: string[], maxPerDay: 
   return items.filter((r) => shown.includes(r.id) || room-- > 0);
 }
 
-/** Shows due reminders while the app is open. Nothing is sent when it is closed. */
+/** Shows due reminders while the app is open. Push reminders (sw.js) cover the closed app. */
 export function Reminders() {
   const userId = useAuthStore((s) => s.user?.id);
   const q = useQuery({
@@ -100,7 +100,7 @@ export function BrowserPermission() {
   return (
     <div className="space-y-2 py-3 text-sm">
       <p className="text-muted-foreground">
-        Reminders appear while the app is open. Nothing is sent when it is closed.
+        Reminders appear while the app is open.
       </p>
       {permission === 'default' && (
         <Button variant="outline" size="sm" onClick={() => void Notification.requestPermission().then(setPermission)}>

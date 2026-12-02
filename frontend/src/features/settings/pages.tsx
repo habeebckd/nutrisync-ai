@@ -34,6 +34,7 @@ import { useLogout } from '@/features/auth/hooks';
 import { type HealthValues, hasHealthData, healthSchema } from '@/features/onboarding/schemas';
 import { HEALTH_DEFAULTS } from '@/features/onboarding/steps/HealthStep';
 import { TargetSummary } from '@/features/onboarding/TargetsRevealPage';
+import { PushToggle } from '@/features/reminders/PushToggle';
 import { BrowserPermission } from '@/features/reminders/Reminders';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { notificationsApi, privacyApi, profileApi, providersApi, targetsApi } from '@/lib/api/endpoints';
@@ -175,6 +176,7 @@ export function NotificationsPage() {
                   </Field>
                 </div>
                 <BrowserPermission />
+                <PushToggle />
                 <div className="pt-3">
                   <Button onClick={() => save.mutate(prefs)} loading={save.isPending}>
                     Save preferences
