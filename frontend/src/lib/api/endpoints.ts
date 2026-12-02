@@ -1,3 +1,4 @@
+import { withAllergyConfirm } from '@/stores/allergyConfirm';
 import { api } from './client';
 import type {
   AdminFood,
@@ -138,15 +139,27 @@ export const foodsApi = {
   safety: (id: string) => api<SafetyResult>(`/foods/${encodeURIComponent(id)}/safety`),
 };
 
+const ackQuery = (ack: boolean) => ({ acknowledge_allergens: ack || undefined });
+
 export const logsApi = {
   list: (date?: string) => api<WireFoodLog[] | Paginated<WireFoodLog>>('/logs', { query: { date } }).then((d) => asList(d).map(toLog)),
-  create: (body: CreateFoodLogRequest) => api<WireFoodLog>('/logs', { method: 'POST', body }).then(toLog),
+  create: (body: CreateFoodLogRequest, { acknowledged = false } = {}) =>
+    withAllergyConfirm((ack) =>
+      api<WireFoodLog>('/logs', { method: 'POST', body, query: ackQuery(ack || acknowledged) }),
+    ).then(toLog),
   update: (id: string, body: UpdateFoodLogRequest) =>
-    api<WireFoodLog>(`/logs/${encodeURIComponent(id)}`, { method: 'PATCH', body }).then(toLog),
+    withAllergyConfirm((ack) =>
+      api<WireFoodLog>(`/logs/${encodeURIComponent(id)}`, { method: 'PATCH', body, query: ackQuery(ack) }),
+    ).then(toLog),
   remove: (id: string) => api<void>(`/logs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  confirm: (id: string) => api<FoodLog>(`/logs/${encodeURIComponent(id)}/confirm`, { method: 'POST' }),
+  confirm: (id: string) =>
+    withAllergyConfirm((ack) =>
+      api<WireFoodLog>(`/logs/${encodeURIComponent(id)}/confirm`, { method: 'POST', query: ackQuery(ack) }),
+    ).then(toLog),
   repeat: (source_date: string, meal_period: MealPeriod) =>
-    api<FoodLog[]>('/logs/repeat', { method: 'POST', body: { source_date, meal_period } }),
+    withAllergyConfirm((ack) =>
+      api<FoodLog[]>('/logs/repeat', { method: 'POST', body: { source_date, meal_period }, query: ackQuery(ack) }),
+    ),
   parseText: (text: string) => api<ParseTextResponse>('/logs/parse-text', { method: 'POST', body: { text } }),
 };
 
@@ -196,6 +209,10 @@ export const recipesApi = {
     api<RecipeSummary[] | Paginated<RecipeSummary>>('/recipes', { query: { ...params } }).then(asList),
   get: (id: string, servings?: number) =>
     api<RecipeDetail>(`/recipes/${encodeURIComponent(id)}`, { query: { servings } }),
+  log: (id: string) =>
+    withAllergyConfirm((ack) =>
+      api<WireFoodLog>(`/recipes/${encodeURIComponent(id)}/log`, { method: 'POST', body: { servings: 1 }, query: ackQuery(ack) }),
+    ).then(toLog),
 };
 
 export const pantryApi = {

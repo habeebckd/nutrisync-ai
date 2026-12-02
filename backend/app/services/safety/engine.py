@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 from sqlalchemy import select
@@ -225,6 +225,12 @@ def build_context(db: Session, user: User) -> SafetyContext:
         health_text=health_text,
         requires_supervision=supervision_for(db, user.id).requires_supervision,
     )
+
+
+def allergy_conflicts(item: SafetyItem, ctx: SafetyContext) -> list[str]:
+    """Reasons this item conflicts with declared allergies only (not diet or other rules)."""
+    result = evaluate(item, replace(ctx, diet_type=None, rules=[]))
+    return result.reasons if result.excluded else []
 
 
 def result_out(item: SafetyItem, result: SafetyResult) -> dict[str, Any]:

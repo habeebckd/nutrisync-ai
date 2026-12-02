@@ -14,11 +14,10 @@ import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { PageHeader, Switch } from '@/components/ui/misc';
 import { useDebounced } from '@/features/foods/pages';
-import { useCreateLog } from '@/features/log/hooks';
 import { optionalNumber } from '@/features/onboarding/schemas';
 import { errorMessage } from '@/lib/api/client';
 import { groceryApi, mealPlansApi, pantryApi, recipesApi } from '@/lib/api/endpoints';
-import { qk } from '@/lib/api/queryKeys';
+import { invalidateAfterFoodLog, qk } from '@/lib/api/queryKeys';
 import { formatDate, label, shiftDate, todayLocal } from '@/lib/utils';
 import { toast } from '@/stores/ui';
 import { DIET_TYPES, MEAL_PERIODS } from '@/types/api';
@@ -91,7 +90,15 @@ export function RecipeDetailPage() {
   const [servings, setServings] = useState<number | undefined>(undefined);
   const recipe = useQuery({ queryKey: qk.recipe(id, servings), queryFn: () => recipesApi.get(id, servings), placeholderData: (prev) => prev });
   const qc = useQueryClient();
-  const log = useCreateLog();
+  const log = useMutation({
+    mutationFn: () => recipesApi.log(id),
+    onSuccess: () => {
+      void invalidateAfterFoodLog(qc);
+      toast({ title: 'Logged 1 serving', variant: 'success' });
+      navigate('/app');
+    },
+    onError: onError('Could not log this'),
+  });
   const toGrocery = useMutation({
     mutationFn: () => groceryApi.fromRecipe(id, servings),
     onSuccess: () => {
@@ -177,13 +184,7 @@ export function RecipeDetailPage() {
                 </Button>
                 <Button
                   loading={log.isPending}
-                  onClick={() =>
-                    r.nutrients_per_serving &&
-                    log.mutate(
-                      { custom_name: r.title, custom_nutrients: r.nutrients_per_serving, quantity: 1, unit: 'serving', status: 'confirmed' },
-                      { onSuccess: () => navigate('/app') },
-                    )
-                  }
+                  onClick={() => log.mutate()}
                   disabled={!r.nutrients_per_serving}
                 >
                   Log a serving

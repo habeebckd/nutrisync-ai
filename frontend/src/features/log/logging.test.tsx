@@ -115,6 +115,6 @@ describe('AI text logging', () => {
     await user.click(screen.getByRole('button', { name: /Confirm and log 1 item/ }));
 
     expect(await screen.findByText('Dashboard')).toBeInTheDocument();
-    expect(created).toEqual([{ food_id: 'f-roti', quantity: 3, unit: 'piece', status: 'confirmed' }]);
+    expect(created).toEqual([{ food_id: 'f-roti', quantity: 3, unit: 'piece', status: 'confirmed', source: 'ai_text' }]);
   });
 });

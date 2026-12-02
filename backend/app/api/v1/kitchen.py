@@ -14,6 +14,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.core.errors import NotFound, ValidationFailed
 from app.models.recipe import GroceryItem, GroceryList, PantryItem
 from app.schemas.common import DietType
+from app.schemas.food import FoodLogOut
 from app.schemas.kitchen import (
     FromRecipeIn,
     GroceryItemOut,
@@ -26,10 +27,12 @@ from app.schemas.kitchen import (
     PantryOut,
     PantryPatch,
     RecipeDetail,
+    RecipeLogIn,
     RecipeSummary,
 )
 from app.services import meal_plans, recipes
 from app.services.foods import get_food, lookup_by_name
+from app.services.ledger import logs as log_service
 
 recipes_router = APIRouter(prefix="/recipes", tags=["recipes"])
 pantry_router = APIRouter(prefix="/pantry", tags=["pantry"])
@@ -57,6 +60,18 @@ def get_recipe(
     servings: Annotated[float | None, Query(gt=0, le=100)] = None,
 ) -> RecipeDetail:
     return recipes.recipe_detail(db, user, recipe_id, servings)
+
+
+@recipes_router.post("/{recipe_id}/log", response_model=FoodLogOut, status_code=status.HTTP_201_CREATED)
+def log_recipe(
+    recipe_id: uuid.UUID, body: RecipeLogIn, user: CurrentUser, db: DbSession, acknowledge_allergens: bool = False
+) -> FoodLogOut:
+    recipe = recipes.get_recipe(db, user, recipe_id)
+    item = recipes.safety_item(recipe, recipes.recipe_foods(db, recipe))
+    log_service.require_allergy_ack(db, user, [item], acknowledge_allergens)
+    log = recipes.log_servings(db, user, recipe, body)
+    db.commit()
+    return log_service.to_out(log)
 
 
 # ------------------------------------------------------------------ pantry

@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router';
 import { Toaster } from '@/components/feedback/states';
 import { Button } from '@/components/ui/button';
 import { useLogout } from '@/features/auth/hooks';
+import { AllergyConfirmDialog } from '@/features/log/AllergyConfirmDialog';
 import { Reminders } from '@/features/reminders/Reminders';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -117,6 +118,7 @@ export function AppShell() {
         </ul>
       </nav>
       <Toaster />
+      <AllergyConfirmDialog />
     </div>
   );
 }

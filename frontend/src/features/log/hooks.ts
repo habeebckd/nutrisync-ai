@@ -44,6 +44,7 @@ export function useConfirmLog() {
   return useMutation({
     mutationFn: (id: string) => logsApi.confirm(id),
     onSuccess: () => void invalidateAfterFoodLog(qc),
+    onError: (e) => toast({ title: 'Could not confirm entry', description: errorMessage(e), variant: 'error' }),
   });
 }
 

@@ -68,6 +68,7 @@ class FoodLogCreate(Schema):
     unit: LogUnit
     consumed_fraction: float = Field(default=1.0, ge=0, le=1)
     status: LogStatus = "confirmed"
+    source: Literal["manual", "ai_text", "photo", "receipt", "voice", "barcode"] = "manual"
 
     @model_validator(mode="after")
     def _food_or_custom(self) -> FoodLogCreate:

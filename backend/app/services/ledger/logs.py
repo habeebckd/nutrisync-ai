@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFound, ValidationFailed
+from app.core.errors import AllergyConfirmationRequired, NotFound, ValidationFailed
 from app.models.food import Food
 from app.models.logs import FoodLog
 from app.models.profile import Profile
@@ -27,6 +27,7 @@ from app.services.nutrition.conversion import (
     to_grams,
 )
 from app.services.profile import ensure_profile, get_meal_schedule, user_zone
+from app.services.safety.engine import SafetyItem, allergy_conflicts, build_context, item_from_food
 
 CUSTOM_SOURCE = "user_entered"
 
@@ -82,14 +83,20 @@ def _apply_nutrients(log: FoodLog) -> None:
         custom = snap.get("custom_nutrients", {})
         log.grams = log.quantity if log.unit in ("g", "ml") else None
         nutrients = scale_nutrients(custom, log.consumed_fraction)
-        log.confidence = _confidence_for(nutrients, "estimated")
+        log.confidence = _confidence_for(nutrients, snap.get("confidence", "estimated"))
     log.nutrition_snapshot = snap
     for key in NUTRIENT_KEYS:
         setattr(log, key, nutrients[key])
 
 
 def create_log(
-    db: Session, user: User, data: FoodLogCreate, *, source: str = "manual", now: datetime | None = None
+    db: Session,
+    user: User,
+    data: FoodLogCreate,
+    *,
+    source: str | None = None,
+    now: datetime | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> FoodLog:
     profile = ensure_profile(db, user)
     consumed_at = data.consumed_at or now or datetime.now(UTC)
@@ -106,6 +113,7 @@ def create_log(
             "data_source": CUSTOM_SOURCE,
             "confidence": "estimated",
             "custom_nutrients": data.custom_nutrients.model_dump(),
+            **(extra or {}),
         }
     log = FoodLog(
         user_id=user.id,
@@ -117,7 +125,7 @@ def create_log(
         quantity=data.quantity,
         unit=data.unit,
         consumed_fraction=data.consumed_fraction,
-        source=source,
+        source=source or data.source,
         status=data.status,
         nutrition_snapshot=snapshot,
     )
@@ -125,6 +133,25 @@ def create_log(
     db.add(log)
     db.flush()
     return log
+
+
+def safety_item_for(db: Session, food_id: uuid.UUID | None, name: str | None) -> SafetyItem:
+    food = db.get(Food, food_id) if food_id else None
+    return item_from_food(food) if food else SafetyItem(name=name or "", diet_type=None)
+
+
+def require_allergy_ack(db: Session, user: User, items: list[SafetyItem], acknowledged: bool) -> None:
+    """Logging records what was eaten, so a conflict needs a clear confirmation, not a ban."""
+    if acknowledged:
+        return
+    ctx = build_context(db, user)
+    found = [f"{item.name}: {reason}" for item in items for reason in allergy_conflicts(item, ctx)]
+    if found:
+        raise AllergyConfirmationRequired(details={"reasons": list(dict.fromkeys(found))})
+
+
+def log_safety_items(db: Session, logs: list[FoodLog]) -> list[SafetyItem]:
+    return [safety_item_for(db, x.food_id, (x.nutrition_snapshot or {}).get("food_name") or x.custom_name) for x in logs]
 
 
 def get_log(db: Session, user_id: uuid.UUID, log_id: uuid.UUID) -> FoodLog:
@@ -174,15 +201,15 @@ def logs_for_date(db: Session, user_id: uuid.UUID, local_date: date, *, confirme
     return list(db.scalars(stmt.order_by(FoodLog.consumed_at)))
 
 
+def repeat_sources(db: Session, user: User, source_date: date, meal_period: str) -> list[FoodLog]:
+    return [x for x in logs_for_date(db, user.id, source_date, confirmed_only=True) if x.meal_period == meal_period]
+
+
 def repeat_logs(db: Session, user: User, source_date: date, meal_period: str, now: datetime | None = None) -> list[FoodLog]:
     profile = ensure_profile(db, user)
     now = now or datetime.now(UTC)
     today, _ = localise(profile, now)
-    sources = [
-        log
-        for log in logs_for_date(db, user.id, source_date, confirmed_only=True)
-        if log.meal_period == meal_period
-    ]
+    sources = repeat_sources(db, user, source_date, meal_period)
     copies: list[FoodLog] = []
     for src in sources:
         copy = FoodLog(

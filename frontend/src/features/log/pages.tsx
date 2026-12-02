@@ -16,7 +16,7 @@ import { foodsApi, logsApi } from '@/lib/api/endpoints';
 import { invalidateAfterFoodLog, qk } from '@/lib/api/queryKeys';
 import { label } from '@/lib/utils';
 import { toast } from '@/stores/ui';
-import { type FoodLogDraft, MEAL_PERIODS, type MealPeriod } from '@/types/api';
+import { type CreateFoodLogRequest, type FoodLogDraft, MEAL_PERIODS, type MealPeriod } from '@/types/api';
 import { LogFoodForm } from './LogFoodForm';
 import { LogNav } from './LogNav';
 
@@ -112,8 +112,9 @@ export function TextLogPage() {
 
   const confirm = useMutation({
     mutationFn: async (items: EditableDraft[]) => {
+      const failed: { key: string; error: unknown }[] = [];
       for (const d of items) {
-        await logsApi.create({
+        const body: CreateFoodLogRequest = {
           ...(d.food_id
             ? { food_id: d.food_id }
             : { custom_name: d.name, custom_nutrients: d.nutrients ?? { kcal: null, protein_g: null, carbs_g: null, fat_g: null, fibre_g: null } }),
@@ -121,18 +122,28 @@ export function TextLogPage() {
           unit: d.unit,
           meal_period: period || d.meal_period || undefined,
           status: 'confirmed',
-        });
+          source: 'ai_text',
+        };
+        try {
+          await logsApi.create(body);
+        } catch (error) {
+          failed.push({ key: d.key, error });
+        }
       }
-      return items.length;
+      return { saved: items.length - failed.length, failed };
     },
-    onSuccess: (n) => {
+    onSuccess: ({ saved, failed }, items) => {
       void invalidateAfterFoodLog(qc);
-      toast({ title: `Logged ${n} item(s)`, variant: 'success' });
-      navigate('/app');
-    },
-    onError: (e) => {
-      void invalidateAfterFoodLog(qc);
-      toast({ title: 'Some items were not logged', description: errorMessage(e), variant: 'error' });
+      if (saved > 0) toast({ title: `Logged ${saved} item(s)`, variant: 'success' });
+      if (failed.length === 0) {
+        navigate('/app');
+        return;
+      }
+      // Keep only what was not saved, so trying again cannot log anything twice.
+      const left = new Set(failed.map((f) => f.key));
+      const tried = new Set(items.map((i) => i.key));
+      setDrafts((ds) => ds?.filter((d) => !tried.has(d.key) || left.has(d.key)) ?? null);
+      toast({ title: `${failed.length} item(s) not logged`, description: errorMessage(failed[0]?.error), variant: 'error' });
     },
   });
 
@@ -218,6 +229,13 @@ export function TextLogPage() {
                   />
                   {d.nutrients && <NutrientLine n={d.nutrients} className="text-xs" />}
                 </div>
+                {d.warnings && d.warnings.length > 0 && (
+                  <ul className="mt-2 list-disc pl-5 text-xs text-muted-foreground" aria-label={`Notes for ${d.name}`}>
+                    {d.warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
