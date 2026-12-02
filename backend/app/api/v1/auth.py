@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 
 from app.api.deps import CurrentUser, DbSession, client_ip
 from app.core.rate_limit import rate_limit
@@ -15,6 +15,7 @@ from app.schemas.auth import (
     UserOut,
 )
 from app.services import auth as auth_service
+from app.services.email import deliver
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 limited = APIRouter(dependencies=[Depends(rate_limit("auth"))])
@@ -44,8 +45,12 @@ def logout(body: RefreshIn, db: DbSession, request: Request) -> Response:
 
 
 @limited.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
-def password_reset_request(body: PasswordResetRequestIn, db: DbSession, request: Request) -> dict[str, str]:
-    auth_service.request_password_reset(db, email=body.email, ip=client_ip(request))
+def password_reset_request(
+    body: PasswordResetRequestIn, db: DbSession, request: Request, background: BackgroundTasks
+) -> dict[str, str]:
+    message = auth_service.request_password_reset(db, email=body.email, ip=client_ip(request))
+    if message is not None:
+        background.add_task(deliver, message)  # after the response, so timing reveals little
     return {"status": "accepted"}
 
 

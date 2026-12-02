@@ -26,7 +26,7 @@ from app.core.security import (
 from app.models.user import RefreshToken, User
 from app.schemas.auth import AuthResponse, TokenPair, UserOut
 from app.services.audit import record_audit
-from app.services.email import EmailMessage, get_email_sender
+from app.services.email import EmailMessage
 from app.services.profile import ensure_profile
 
 
@@ -127,21 +127,27 @@ def logout(db: Session, *, refresh_token: str, ip: str | None) -> None:
         db.commit()
 
 
-def request_password_reset(db: Session, *, email: str, ip: str | None) -> None:
+def request_password_reset(db: Session, *, email: str, ip: str | None) -> EmailMessage | None:
+    """Return the reset email to deliver, or None when there is no active account."""
     user = db.scalar(select(User).where(User.email == normalise_email(email)))
     if user is None or not user.is_active or user.deleted_at is not None:
-        return
+        return None
     token = create_password_reset_token(user.id, user.password_hash)
-    get_email_sender().send(
-        EmailMessage(
-            to=user.email,
-            subject="Reset your NutriSync password",
-            body=f"Use this code to reset your password (valid for a short time): {token}",
-            meta={"purpose": "password_reset", "token": token},
-        )
+    settings = get_settings()
+    link = f"{settings.public_web_url.rstrip('/')}/reset-password?token={token}"
+    message = EmailMessage(
+        to=user.email,
+        subject=f"Reset your {settings.app_name} password",
+        body=(
+            f"Open this link to choose a new password:\n\n{link}\n\n"
+            f"It works once and expires in {settings.password_reset_ttl_minutes} minutes. "
+            "If you did not ask for this, ignore this email; your password stays the same.\n"
+        ),
+        meta={"purpose": "password_reset", "token": token},
     )
     record_audit(db, "auth.password_reset_requested", actor_user_id=user.id, ip=ip)
     db.commit()
+    return message
 
 
 def confirm_password_reset(db: Session, *, token: str, new_password: str, ip: str | None) -> None:
