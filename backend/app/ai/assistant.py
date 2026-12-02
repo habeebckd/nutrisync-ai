@@ -97,6 +97,11 @@ class ConversationStore:
             while len(self._data) > self._max_conversations:
                 self._data.popitem(last=False)
 
+    def forget_user(self, user_id: uuid.UUID) -> None:
+        with self._lock:
+            for key in [k for k in self._data if k[0] == user_id]:
+                del self._data[key]
+
     def clear(self) -> None:
         with self._lock:
             self._data.clear()
