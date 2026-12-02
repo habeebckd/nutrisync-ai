@@ -18,10 +18,10 @@ export function makeQueryClient() {
  */
 export function renderRoute(
   element: ReactElement,
-  { path = '/', initialEntry, extraRoutes = [] }: { path?: string; initialEntry?: string; extraRoutes?: RouteObject[] } = {},
+  { path = '/', initialEntry, initialState, extraRoutes = [] }: { path?: string; initialEntry?: string; initialState?: unknown; extraRoutes?: RouteObject[] } = {},
 ) {
   const qc = makeQueryClient();
-  const router = createMemoryRouter([{ path, element }, ...extraRoutes], { initialEntries: [initialEntry ?? path] });
+  const router = createMemoryRouter([{ path, element }, ...extraRoutes], { initialEntries: initialState === undefined ? [initialEntry ?? path] : [{ pathname: path, state: initialState }] });
   const user = userEvent.setup();
   const utils = render(
     <QueryClientProvider client={qc}>

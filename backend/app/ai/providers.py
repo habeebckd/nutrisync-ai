@@ -222,9 +222,12 @@ class AnthropicLLM:
             "max_tokens": self._max_tokens,
             "system": system,
             "messages": messages,
-            "tools": [{"name": t.name, "description": t.description, "input_schema": t.input_schema} for t in tools],
             "output_config": {"effort": self._effort},
         }
+        if tools:
+            params["tools"] = [
+                {"name": t.name, "description": t.description, "input_schema": t.input_schema} for t in tools
+            ]
         try:
             if self._server_fallback:
                 response = self._client.beta.messages.create(

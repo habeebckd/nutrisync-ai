@@ -4,20 +4,26 @@ import uuid
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
+from app.ai.providers import LLMProvider, get_provider
 from app.api.deps import CurrentUser, DbSession
+from app.core.config import get_settings
+from app.core.rate_limit import rate_limit
 from app.schemas.food import (
     DailyLedger,
     FoodLogCreate,
     FoodLogOut,
     FoodLogPatch,
+    ImageStatus,
+    ParseImageIn,
     ParseTextIn,
     ParseTextOut,
     RepeatIn,
 )
 from app.services.ledger import logs as log_service
 from app.services.ledger.daily import build_ledger
+from app.services.ledger.image import parse_image
 from app.services.ledger.parse import parse_text
 from app.services.profile import ensure_profile, local_today
 
@@ -60,6 +66,19 @@ def repeat(
 def parse(body: ParseTextIn, user: CurrentUser, db: DbSession) -> ParseTextOut:
     """Drafts are never saved here; the client confirms them via POST /logs."""
     return parse_text(db, user, body.text)
+
+
+@router.get("/parse-image", response_model=ImageStatus)
+def image_status(_user: CurrentUser) -> ImageStatus:
+    return ImageStatus(available=get_settings().llm_provider != "mock")
+
+
+@router.post("/parse-image", response_model=ParseTextOut, dependencies=[Depends(rate_limit("assistant"))])
+def read_image(
+    body: ParseImageIn, user: CurrentUser, db: DbSession, provider: Annotated[LLMProvider, Depends(get_provider)]
+) -> ParseTextOut:
+    """Drafts only. The image is sent to the AI service with consent and never stored."""
+    return parse_image(db, user, provider, body)
 
 
 @router.patch("/{log_id}", response_model=FoodLogOut)

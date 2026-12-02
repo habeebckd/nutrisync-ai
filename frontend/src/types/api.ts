@@ -351,6 +351,13 @@ export interface FoodLogDraft {
   warnings?: string[];
 }
 
+export interface ParseImageRequest {
+  image_base64: string;
+  media_type: 'image/jpeg' | 'image/png' | 'image/webp';
+  kind: 'meal' | 'receipt';
+  consent: boolean;
+}
+
 export interface ParseTextResponse {
   drafts: FoodLogDraft[];
   unmatched: string[];

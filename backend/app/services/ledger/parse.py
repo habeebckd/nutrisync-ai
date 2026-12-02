@@ -14,7 +14,7 @@ from app.services.foods import lookup_by_name, per_100g, search_foods, serving_o
 from app.services.ledger.logs import localise, windows_for
 from app.services.ledger.meal_periods import detect_meal_period
 from app.services.nutrition.conversion import UnknownUnit, scale_per_100g, to_grams
-from app.services.parser import candidate_names, parse_segment, split_segments
+from app.services.parser import ParsedSegment, candidate_names, parse_segment, split_segments
 from app.services.profile import ensure_profile
 from app.services.safety.engine import build_context, evaluate, item_from_food
 
@@ -33,20 +33,31 @@ def find_food(db: Session, food_text: str) -> Food | None:
 
 
 def parse_text(db: Session, user: User, text: str, now: datetime | None = None) -> ParseTextOut:
+    return drafts_for(db, user, [parse_segment(s) for s in split_segments(text)], now=now)
+
+
+def drafts_for(
+    db: Session,
+    user: User,
+    segments: list[ParsedSegment],
+    *,
+    extra_warning: str | None = None,
+    now: datetime | None = None,
+) -> ParseTextOut:
     profile = ensure_profile(db, user)
     _, local_now = localise(profile, now or datetime.now(UTC))
     meal_period = detect_meal_period(local_now.time(), windows_for(db, user.id))
     safety_ctx = build_context(db, user)
     drafts: list[FoodLogDraft] = []
     unmatched: list[str] = []
-    for segment in split_segments(text):
-        parsed = parse_segment(segment)
+    for parsed in segments:
+        segment = parsed.source_text
         food = find_food(db, parsed.food_text) if parsed.food_text else None
         if food is None:
             unmatched.append(segment)
             continue
         options = serving_options(food)
-        warnings: list[str] = []
+        warnings: list[str] = [extra_warning] if extra_warning else []
         unit = parsed.unit or (options[0].unit if options else "g")
         quantity = parsed.quantity
         if not options and unit not in ("g", "ml"):
