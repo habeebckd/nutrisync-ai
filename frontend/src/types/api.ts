@@ -279,6 +279,17 @@ export interface SafetyResult {
   requires_supervision?: boolean;
 }
 
+export interface BarcodeProduct {
+  barcode: string;
+  name: string;
+  brand: string | null;
+  per_100: Nutrients;
+  confidence: Confidence;
+  data_source: string;
+  attribution: string;
+  safety: SafetyResult;
+}
+
 // ---------- Logs & ledger ----------
 
 export type LogStatus = 'draft' | 'confirmed';

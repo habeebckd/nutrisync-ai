@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, ImagePlus, MessageSquareText, Plus, Search, Trash2 } from 'lucide-react';
+import { ImagePlus, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { ConfidenceChip, EmptyState, QueryView } from '@/components/feedback/states';
@@ -14,37 +14,11 @@ import { FoodRow, useDebounced } from '@/features/foods/pages';
 import { errorMessage } from '@/lib/api/client';
 import { foodsApi, logsApi } from '@/lib/api/endpoints';
 import { invalidateAfterFoodLog, qk } from '@/lib/api/queryKeys';
-import { cn, label } from '@/lib/utils';
+import { label } from '@/lib/utils';
 import { toast } from '@/stores/ui';
 import { type FoodLogDraft, MEAL_PERIODS, type MealPeriod } from '@/types/api';
 import { LogFoodForm } from './LogFoodForm';
-
-function LogNav() {
-  const items = [
-    { to: '/app/log', label: 'Search', icon: Search, end: true },
-    { to: '/app/log/text', label: 'Type it', icon: MessageSquareText },
-    { to: '/app/log/photo', label: 'Photo', icon: Camera },
-  ];
-  return (
-    <nav aria-label="Logging method" className="mb-5 inline-flex rounded-full bg-muted p-1">
-      {items.map(({ to, label: l, icon: Icon, end }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={end}
-          className={({ isActive }) =>
-            cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-muted-foreground',
-              isActive && 'bg-card text-foreground shadow-sm',
-            )
-          }
-        >
-          <Icon className="size-4" aria-hidden /> {l}
-        </NavLink>
-      ))}
-    </nav>
-  );
-}
+import { LogNav } from './LogNav';
 
 export function ManualLogPage() {
   const [q, setQ] = useState('');

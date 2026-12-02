@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     reco_weights: dict[str, float] = Field(default_factory=lambda: dict(DEFAULT_RECO_WEIGHTS))
 
     swiggy_enabled: bool = False
+    open_food_facts_enabled: bool = True
     account_purge_days: int = 30
     consent_version: str = "2026-12-01"
 

@@ -10,7 +10,7 @@ Verified against official sources on 2026-12-02. Re-verify before enabling any l
 | Swiggy Instamart (MCP) | Mock adapter only | Same as above | Same as above |
 | Zomato (MCP) | **Not implemented** | Personal-use developer access via form | Manifest states third-party apps are not allowed right now. |
 | USDA FoodData Central | Importer implemented (optional, needs key) | data.gov API key | 1,000 req/h per IP. CC0 licence; attribution requested. |
-| Open Food Facts | Importer planned (barcode lookup) | No auth for reads; custom User-Agent required | ODbL database / DbCL contents / CC BY-SA images: attribution and share-alike apply to derived databases. 15 req/min product reads, 10 req/min search. |
+| Open Food Facts | Barcode lookup at runtime; not stored in the catalogue | No auth for reads; custom User-Agent required | ODbL database / DbCL contents / CC BY-SA images: attribution and share-alike apply to derived databases. 15 req/min product reads, 10 req/min search. |
 | ICMR-NIN IFCT 2017 | **Not imported** | Published book/tables | Redistribution licence unclear; seed data uses only values we label `estimated` with source notes until a licence is confirmed. |
 
 ## Swiggy facts that shape the adapter
