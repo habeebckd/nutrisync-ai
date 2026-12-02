@@ -97,3 +97,43 @@ def register(client: TestClient) -> Callable[..., dict[str, Any]]:
 @pytest.fixture
 def auth_headers(register: Callable[..., dict[str, Any]]) -> dict[str, str]:
     return register()["headers"]
+
+
+@pytest.fixture
+def seeded(session_factory: sessionmaker[Session]) -> None:
+    from app.seed.loader import seed_all
+
+    with session_factory() as session:
+        seed_all(session)
+
+
+ONBOARDING_PROFILE = {
+    "birth_date": "1994-05-10",
+    "sex_for_calculation": "female",
+    "height_cm": 160,
+    "weight_kg": 60,
+    "activity_level": "light",
+    "goal": "maintain",
+    "diet_type": "veg",
+    "timezone": "Asia/Kolkata",
+}
+
+
+@pytest.fixture
+def onboard(client: TestClient) -> Callable[..., dict[str, Any]]:
+    def _onboard(headers: dict[str, str], **overrides: Any) -> dict[str, Any]:
+        resp = client.patch(f"{API}/profile", headers=headers, json={**ONBOARDING_PROFILE, **overrides})
+        assert resp.status_code == 200, resp.text
+        done = client.post(f"{API}/profile/complete-onboarding", headers=headers)
+        assert done.status_code == 200, done.text
+        return done.json()
+
+    return _onboard
+
+
+def food_id(client: TestClient, headers: dict[str, str], name: str) -> str:
+    resp = client.get(f"{API}/foods", headers=headers, params={"q": name, "page_size": 5})
+    assert resp.status_code == 200, resp.text
+    items = resp.json()["items"]
+    assert items, f"no food found for {name!r}"
+    return items[0]["id"]
