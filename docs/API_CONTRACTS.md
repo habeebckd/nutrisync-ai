@@ -79,9 +79,11 @@ When `restricted` is true, `energy_kcal` is maintenance (no deficit) and `restri
 |--------|------|-------|
 | GET | `/logs?date=YYYY-MM-DD` | `FoodLog[]` for local date (default today) |
 | POST | `/logs` | `{food_id?, custom_name?, custom_nutrients?, meal_period?, consumed_at?, quantity, unit, consumed_fraction?, status? = "confirmed"}`. Either `food_id` or `custom_name`+`custom_nutrients`. Meal period auto-detected from schedule if absent. |
+| GET / POST | `/logs/parse-image` | GET → `{available}`. POST `{image_base64, media_type, kind: meal or receipt, consent: true}` → same as parse-text; nothing saved |
 | PATCH | `/logs/{id}` | Edit quantity/unit/fraction/meal_period/status |
 | DELETE | `/logs/{id}` | 204 |
 | POST | `/logs/{id}/confirm` | Draft → confirmed |
+| — | `?acknowledge_allergens=true` | POST `/logs`, PATCH, confirm, repeat and recipe log answer 409 `ALLERGY_CONFIRMATION_REQUIRED` (`details.reasons`) when a food conflicts with a listed allergy, unless this is set |
 | POST | `/logs/repeat` | `{source_date, meal_period}` copies confirmed logs to today |
 | POST | `/logs/parse-text` | `{text}` → `{drafts: FoodLogDraft[], unmatched: string[]}` (AI-assisted; drafts are **not** saved until confirmed) |
 | GET | `/ledger/today` | `DailyLedger` |
@@ -116,6 +118,7 @@ When `restricted` is true, `energy_kcal` is maintenance (no deficit) and `restri
 | Method | Path |
 |--------|------|
 | GET | `/recipes?q=&diet_type=&max_minutes=&use_pantry=bool` |
+| POST | `/recipes/{id}/log` `{servings, meal_period?}` → `FoodLog` with source `recipe` |
 | GET | `/recipes/{id}?servings=` (scaled ingredients + calculated nutrition per serving, confidence) |
 | GET/POST/PATCH/DELETE | `/pantry`, `/pantry/{id}` |
 | GET/POST | `/grocery-lists`, `POST /grocery-lists/from-recipe/{recipe_id}` |
@@ -146,6 +149,7 @@ Tools available to the model: `get_profile_summary` (no medications/conditions t
 | Method | Path |
 |--------|------|
 | GET/PUT | `/notifications/preferences` (all reminders off by default) |
+| GET / POST / DELETE | `/notifications/push` → status and public key / add this browser / remove it |
 | GET | `/notifications/due` → `{max_per_day, items: [{id, kind, title, body, link}]}`; the client shows each id once |
 | GET | `/privacy/export` (JSON of all user data) |
 | DELETE | `/privacy/account` (`{confirm: "DELETE"}`) → soft delete + purge within retention |

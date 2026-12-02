@@ -657,7 +657,7 @@ export interface AdminFood {
   fibre_100g?: number | null;
 }
 
-export type AdminFoodInput = Partial<Omit<AdminFood, 'id'>> & { name: string };
+export type AdminFoodInput = Partial<Omit<AdminFood, 'id'>> & { name: string; diet_type: DietType };
 
 export interface SafetyRule {
   id: string;

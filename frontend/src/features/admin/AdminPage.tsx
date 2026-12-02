@@ -13,7 +13,7 @@ import { qk } from '@/lib/api/queryKeys';
 import { formatDate, label } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 import { toast } from '@/stores/ui';
-import type { FeatureFlag, SafetyRule } from '@/types/api';
+import { DIET_TYPES, type DietType, type FeatureFlag, type SafetyRule } from '@/types/api';
 
 const onError = (title: string) => (e: unknown) => toast({ title, description: errorMessage(e), variant: 'error' });
 
@@ -41,12 +41,14 @@ function FoodsTab() {
   const foods = useQuery({ queryKey: qk.admin('foods', { q }), queryFn: () => adminApi.foods(q || undefined) });
   const [name, setName] = useState('');
   const [kcal, setKcal] = useState('');
+  const [diet, setDiet] = useState<DietType | ''>('');
   const invalidate = () => qc.invalidateQueries({ queryKey: ['admin', 'foods'] });
   const create = useMutation({
-    mutationFn: () => adminApi.createFood({ name: name.trim(), kcal_100g: kcal ? Number(kcal) : null, confidence: 'estimated', is_active: false }),
+    mutationFn: () => adminApi.createFood({ name: name.trim(), diet_type: diet as DietType, kcal_100g: kcal ? Number(kcal) : null, confidence: 'estimated', is_active: false }),
     onSuccess: () => {
       setName('');
       setKcal('');
+      setDiet('');
       void invalidate();
       toast({ title: 'Food created (inactive until reviewed)', variant: 'success' });
     },
@@ -60,12 +62,24 @@ function FoodsTab() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardContent className="grid gap-3 pt-5 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+        <CardContent className="grid gap-3 pt-5 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
           <Field label="New food name">{(ids) => <Input {...ids} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
           <Field label="kcal / 100 g" optional>
             {(ids) => <Input {...ids} type="number" min="0" value={kcal} onChange={(e) => setKcal(e.target.value)} />}
           </Field>
-          <Button disabled={!name.trim()} loading={create.isPending} onClick={() => create.mutate()}>
+          <Field label="Diet type">
+            {(ids) => (
+              <Select {...ids} value={diet} onChange={(e) => setDiet(e.target.value as DietType | '')}>
+                <option value="">Choose</option>
+                {DIET_TYPES.map((d) => (
+                  <option key={d} value={d}>
+                    {label(d)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Button disabled={!name.trim() || !diet} loading={create.isPending} onClick={() => create.mutate()}>
             Add food
           </Button>
         </CardContent>
@@ -164,7 +178,7 @@ function SafetyRulesTab({ canApprove, canCreate }: { canApprove: boolean; canCre
             <Field label="Trigger (JSON)" error={triggerError ?? undefined}>
               {(ids) => <Textarea {...ids} className="min-h-11 font-mono text-xs" value={draft.trigger} onChange={(e) => setDraft({ ...draft, trigger: e.target.value })} />}
             </Field>
-            <Button className="sm:col-span-2 sm:justify-self-start" disabled={!draft.message.trim()} loading={create.isPending} onClick={submit}>
+            <Button className="sm:col-span-2 sm:justify-self-start" disabled={!draft.message.trim() || !draft.source.trim()} loading={create.isPending} onClick={submit}>
               Create draft
             </Button>
           </CardContent>

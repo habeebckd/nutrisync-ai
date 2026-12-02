@@ -10,3 +10,7 @@
 | 2026-12-02 | `/logs/parse-text` has no LLM fallback for unmatched text | Open: deterministic parser only; unmatched segments are returned in `unmatched` |
 | 2026-12-02 | No `ai_processing` consent gate before sending data to a live LLM | Open: contract has no endpoint to grant it; add before enabling `LLM_PROVIDER=anthropic` in production |
 | 2026-12-02 | Assistant conversation memory is lost on restart and not shared across instances | Open (by design for now, see D-017) |
+| 2026-12-02 | "Log a serving" on recipes always failed (unit not accepted), so home meals stayed 0 | Fixed: `POST /recipes/{id}/log` |
+| 2026-12-02 | Adding a food in admin always failed (no diet type sent) | Fixed: diet type field; covered by E2E |
+| 2026-12-02 | PostgreSQL and Docker untested | Done: migrations, seed, full backend suite and full stack run on PostgreSQL 16 |
+| 2026-12-02 | Photo and receipt reading tested with a fake AI only; voice and push not tested on a real device | Open |
