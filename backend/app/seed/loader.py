@@ -8,7 +8,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models.food import AllergenSynonym, Food, FoodAlias, FoodAllergen, FoodIngredient, FoodServing
+from app.models.recipe import Recipe, RecipeIngredient
 from app.seed.catalogue import ALLERGEN_SYNONYMS, DATA_SOURCE, FOODS, SOURCE_REF, SeedFood
+from app.seed.recipes import RECIPES
 
 
 def slugify(text: str) -> str:
@@ -71,7 +73,39 @@ def seed_allergen_synonyms(db: Session) -> int:
     return added
 
 
+def seed_recipes(db: Session) -> int:
+    for seed in RECIPES:
+        slug = slugify(seed.title)
+        recipe = db.scalar(select(Recipe).where(Recipe.slug == slug))
+        if recipe is None:
+            recipe = Recipe(slug=slug)
+            db.add(recipe)
+        recipe.title = seed.title
+        recipe.cuisine = seed.cuisine
+        recipe.diet_type = seed.diet_type
+        recipe.servings = seed.servings
+        recipe.prep_minutes = seed.prep
+        recipe.cook_minutes = seed.cook
+        recipe.meal_periods = list(seed.meal_periods)
+        recipe.equipment = list(seed.equipment)
+        recipe.steps = list(seed.steps)
+        recipe.is_public = True
+        recipe.owner_user_id = None
+        db.flush()
+        db.execute(delete(RecipeIngredient).where(RecipeIngredient.recipe_id == recipe.id))
+        db.expire(recipe, ["ingredients"])
+        for food_slug, grams in seed.ingredients:
+            food = db.scalars(select(Food).where(Food.slug == food_slug)).one()
+            db.add(RecipeIngredient(recipe_id=recipe.id, food_id=food.id, grams=grams))
+    db.flush()
+    return len(RECIPES)
+
+
 def seed_all(db: Session) -> dict[str, int]:
-    result = {"foods": seed_foods(db), "allergen_synonyms": seed_allergen_synonyms(db)}
+    result = {
+        "foods": seed_foods(db),
+        "allergen_synonyms": seed_allergen_synonyms(db),
+        "recipes": seed_recipes(db),
+    }
     db.commit()
     return result

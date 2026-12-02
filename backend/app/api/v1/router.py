@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app import __version__
-from app.api.v1 import assistant, auth, foods, logs, orders, profile, providers, recommendations, targets, tracking
+from app.api.v1 import account, admin, assistant, auth, foods, kitchen, logs, orders, profile, providers, recommendations, targets, tracking
 
 api_router = APIRouter()
 
@@ -26,3 +26,11 @@ api_router.include_router(recommendations.router)
 api_router.include_router(providers.router)
 api_router.include_router(orders.router)
 api_router.include_router(assistant.router)
+api_router.include_router(kitchen.recipes_router)
+api_router.include_router(kitchen.pantry_router)
+api_router.include_router(kitchen.grocery_router)
+api_router.include_router(kitchen.plans_router)
+api_router.include_router(account.analytics_router)
+api_router.include_router(account.notifications_router)
+api_router.include_router(account.privacy_router)
+api_router.include_router(admin.router)
