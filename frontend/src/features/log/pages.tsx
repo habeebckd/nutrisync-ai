@@ -1,0 +1,327 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Camera, ImagePlus, MessageSquareText, Plus, Search, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router';
+import { ConfidenceChip, EmptyState, QueryView } from '@/components/feedback/states';
+import { NutrientLine } from '@/components/nutrition';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Input, Select, Textarea } from '@/components/ui/input';
+import { Alert, PageHeader } from '@/components/ui/misc';
+import { FoodRow, useDebounced } from '@/features/foods/pages';
+import { errorMessage } from '@/lib/api/client';
+import { foodsApi, logsApi } from '@/lib/api/endpoints';
+import { invalidateAfterFoodLog, qk } from '@/lib/api/queryKeys';
+import { cn, label } from '@/lib/utils';
+import { toast } from '@/stores/ui';
+import { type FoodLogDraft, MEAL_PERIODS, type MealPeriod } from '@/types/api';
+import { LogFoodForm } from './LogFoodForm';
+
+function LogNav() {
+  const items = [
+    { to: '/app/log', label: 'Search', icon: Search, end: true },
+    { to: '/app/log/text', label: 'Type it', icon: MessageSquareText },
+    { to: '/app/log/photo', label: 'Photo', icon: Camera },
+  ];
+  return (
+    <nav aria-label="Logging method" className="mb-5 inline-flex rounded-full bg-muted p-1">
+      {items.map(({ to, label: l, icon: Icon, end }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={end}
+          className={({ isActive }) =>
+            cn(
+              'inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-muted-foreground',
+              isActive && 'bg-card text-foreground shadow-sm',
+            )
+          }
+        >
+          <Icon className="size-4" aria-hidden /> {l}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+export function ManualLogPage() {
+  const [q, setQ] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const debounced = useDebounced(q.trim());
+  const params = { q: debounced, page: 1, page_size: 15 };
+  const foods = useQuery({
+    queryKey: qk.foods(params),
+    queryFn: () => foodsApi.search(params),
+    enabled: debounced.length >= 2,
+  });
+
+  return (
+    <div>
+      <PageHeader title="Log food" description="Search, pick a serving and how much you ate." />
+      <LogNav />
+      <div className="relative mb-4">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input
+          aria-label="Search foods to log"
+          placeholder="Search foods, e.g. roti, dal, idli"
+          className="pl-10"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          autoFocus
+        />
+      </div>
+      {debounced.length < 2 ? (
+        <EmptyState icon={Search} title="Start typing to search" description="Use local names too — dahi, curd and yoghurt all work." />
+      ) : (
+        <QueryView
+          query={foods}
+          isEmpty={(d) => d.items.length === 0}
+          empty={
+            <EmptyState
+              title="No matches"
+              description="Try another name, or describe the meal in your own words."
+              action={
+                <Button asChild variant="outline" size="sm">
+                  <NavLink to="/app/log/text">Type it instead</NavLink>
+                </Button>
+              }
+            />
+          }
+        >
+          {(d) => (
+            <ul className="space-y-2" aria-label="Search results">
+              {d.items.map((f) => (
+                <FoodRow
+                  key={f.id}
+                  food={f}
+                  action={
+                    <Button size="sm" variant="secondary" onClick={() => setSelected(f.id)} aria-label={`Log ${f.name}`}>
+                      <Plus /> Log
+                    </Button>
+                  }
+                />
+              ))}
+            </ul>
+          )}
+        </QueryView>
+      )}
+      <Dialog open={selected !== null} onOpenChange={(o) => !o && setSelected(null)}>
+        <DialogContent title="Log food">{selected && <LogFoodForm foodId={selected} onDone={() => setSelected(null)} />}</DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+interface EditableDraft extends FoodLogDraft {
+  key: string;
+  include: boolean;
+}
+
+export function TextLogPage() {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [text, setText] = useState<string>(() => (location.state as { text?: string } | null)?.text ?? '');
+  const [period, setPeriod] = useState<MealPeriod | ''>('');
+  const [drafts, setDrafts] = useState<EditableDraft[] | null>(null);
+  const [unmatched, setUnmatched] = useState<string[]>([]);
+
+  const parse = useMutation({
+    mutationFn: (t: string) => logsApi.parseText(t),
+    onSuccess: (res) => {
+      setDrafts(res.drafts.map((d, i) => ({ ...d, key: `${i}-${d.name}`, include: d.food_id !== null })));
+      setUnmatched(res.unmatched);
+    },
+  });
+
+  const confirm = useMutation({
+    mutationFn: async (items: EditableDraft[]) => {
+      for (const d of items) {
+        await logsApi.create({
+          ...(d.food_id
+            ? { food_id: d.food_id }
+            : { custom_name: d.name, custom_nutrients: d.nutrients ?? { kcal: null, protein_g: null, carbs_g: null, fat_g: null, fibre_g: null } }),
+          quantity: d.quantity,
+          unit: d.unit,
+          meal_period: period || d.meal_period || undefined,
+          status: 'confirmed',
+        });
+      }
+      return items.length;
+    },
+    onSuccess: (n) => {
+      void invalidateAfterFoodLog(qc);
+      toast({ title: `Logged ${n} item(s)`, variant: 'success' });
+      navigate('/app');
+    },
+    onError: (e) => {
+      void invalidateAfterFoodLog(qc);
+      toast({ title: 'Some items were not logged', description: errorMessage(e), variant: 'error' });
+    },
+  });
+
+  const update = (key: string, patch: Partial<EditableDraft>) =>
+    setDrafts((ds) => ds?.map((d) => (d.key === key ? { ...d, ...patch } : d)) ?? null);
+  const chosen = drafts?.filter((d) => d.include && d.quantity > 0) ?? [];
+
+  return (
+    <div>
+      <PageHeader title="Log food" description="Describe what you ate in your own words. Nothing is saved until you confirm." />
+      <LogNav />
+      <Card>
+        <CardContent className="space-y-3 pt-5">
+          <label htmlFor="meal-text" className="text-sm font-medium">
+            What did you eat?
+          </label>
+          <Textarea
+            id="meal-text"
+            placeholder="2 rotis, dal and a bowl of curd"
+            value={text}
+            maxLength={500}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Select aria-label="Meal" className="w-auto" value={period} onChange={(e) => setPeriod(e.target.value as MealPeriod | '')}>
+              <option value="">Auto-detect meal</option>
+              {MEAL_PERIODS.map((p) => (
+                <option key={p} value={p}>
+                  {label(p)}
+                </option>
+              ))}
+            </Select>
+            <Button onClick={() => parse.mutate(text.trim())} disabled={text.trim().length < 2} loading={parse.isPending}>
+              Find foods
+            </Button>
+          </div>
+          {parse.isError && <Alert variant="danger">{errorMessage(parse.error)}</Alert>}
+        </CardContent>
+      </Card>
+
+      {drafts && (
+        <section aria-labelledby="drafts-title" className="mt-5 space-y-3">
+          <h2 id="drafts-title" className="text-lg font-semibold">
+            Check and edit
+          </h2>
+          {drafts.length === 0 && <EmptyState title="We could not match anything" description="Try simpler words, or search instead." />}
+          <ul className="space-y-2">
+            {drafts.map((d) => (
+              <li key={d.key} className="rounded-xl border border-border bg-card p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 font-medium">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-[var(--primary)]"
+                      checked={d.include}
+                      onChange={(e) => update(d.key, { include: e.target.checked })}
+                    />
+                    {d.name}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <ConfidenceChip confidence={d.confidence} />
+                    {!d.food_id && <Badge variant="muted">Not in catalogue</Badge>}
+                    <Button variant="ghost" size="icon" aria-label={`Remove ${d.name}`} onClick={() => setDrafts((ds) => ds?.filter((x) => x.key !== d.key) ?? null)}>
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    aria-label={`Quantity for ${d.name}`}
+                    className="h-9 w-24"
+                    value={d.quantity}
+                    onChange={(e) => update(d.key, { quantity: Number(e.target.value) })}
+                  />
+                  <Input
+                    aria-label={`Unit for ${d.name}`}
+                    className="h-9 w-32"
+                    value={d.unit}
+                    onChange={(e) => update(d.key, { unit: e.target.value })}
+                  />
+                  {d.nutrients && <NutrientLine n={d.nutrients} className="text-xs" />}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {unmatched.length > 0 && (
+            <Alert variant="info" title="Not recognised">
+              {unmatched.join(', ')} — you can add these from search.
+            </Alert>
+          )}
+          <Button className="w-full sm:w-auto" disabled={chosen.length === 0} loading={confirm.isPending} onClick={() => confirm.mutate(chosen)}>
+            Confirm and log {chosen.length} item(s)
+          </Button>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export function PhotoLogPage() {
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  return (
+    <div>
+      <PageHeader title="Log food" description="Photo logging" />
+      <LogNav />
+      <Alert variant="info" title="Preview feature">
+        Automatic food recognition from photos is not available yet. Your photo stays on this device and is not uploaded. Add a short
+        description and we will turn it into editable drafts for you to check.
+      </Alert>
+      <Card className="mt-4">
+        <CardHeader>
+          <CardTitle>Your meal photo</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <label
+            htmlFor="photo"
+            className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+          >
+            {preview ? (
+              <img src={preview} alt="Selected meal" className="max-h-64 rounded-lg object-contain" />
+            ) : (
+              <>
+                <ImagePlus className="size-8" aria-hidden />
+                Choose or take a photo
+              </>
+            )}
+            <input
+              id="photo"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          <div className="space-y-1.5">
+            <label htmlFor="photo-desc" className="text-sm font-medium">
+              What is in the photo?
+            </label>
+            <Textarea id="photo-desc" placeholder="e.g. 1 plate veg biryani and raita" value={text} onChange={(e) => setText(e.target.value)} />
+          </div>
+          <Button
+            disabled={text.trim().length < 2}
+            onClick={() => navigate('/app/log/text', { state: { text: text.trim() } })}
+          >
+            Create editable drafts
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
