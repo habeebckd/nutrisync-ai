@@ -76,7 +76,7 @@ describe('OnboardingPage', () => {
       weight_kg: 64,
       target_weight_kg: null,
       sex_for_calculation: null,
-      onboarding_step: 2,
+      onboarding_step: '2',
     });
     expect(typeof patches[0].timezone).toBe('string');
   });
@@ -106,7 +106,7 @@ describe('OnboardingPage', () => {
       { allergen_code: 'peanut', severity: 'allergy', notes: null },
       { allergen_code: 'wheat_gluten', severity: 'intolerance', notes: null },
     ]);
-    expect(patches.at(-1)).toMatchObject({ diet_type: 'veg', onboarding_step: 4 });
+    expect(patches.at(-1)).toMatchObject({ diet_type: 'veg', onboarding_step: '4' });
   });
 
   it('requires consent before saving health details', async () => {

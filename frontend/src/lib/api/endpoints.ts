@@ -28,6 +28,7 @@ import type {
   MealPlan,
   MealWindow,
   NotificationPreferences,
+  Nutrients,
   NutritionTarget,
   Order,
   OrderConfirmRequest,
@@ -62,6 +63,24 @@ export function asList<T>(data: T[] | Paginated<T> | null | undefined): T[] {
   return Array.isArray(data) ? data : (data.items ?? []);
 }
 
+/** The API nests a log's nutrients; the UI reads them flat. */
+type WireFoodLog = FoodLog & { nutrients?: Nutrients };
+const toLog = (l: WireFoodLog): FoodLog => (l.nutrients ? { ...l, ...l.nutrients } : l);
+
+/** The API calls an order line's price `unit_price_inr`. */
+type WireOrder = Omit<Order, 'items'> & { items: (Order['items'][number] & { unit_price_inr?: number | null })[] };
+const toOrder = (o: WireOrder): Order => ({
+  ...o,
+  items: (o.items ?? []).map((i) => ({ ...i, price_inr: i.unit_price_inr ?? i.price_inr ?? null })),
+});
+
+/** The API stores the onboarding step as text. */
+type WireProfile = Omit<Profile, 'onboarding_step'> & { onboarding_step: string | number | null };
+const toProfile = (p: WireProfile): Profile => {
+  const step = p.onboarding_step == null ? NaN : Number(p.onboarding_step);
+  return { ...p, onboarding_step: Number.isFinite(step) ? step : null };
+};
+
 export const authApi = {
   register: (body: RegisterRequest) => api<AuthResponse>('/auth/register', { method: 'POST', body, auth: false }),
   login: (body: LoginRequest) => api<AuthResponse>('/auth/login', { method: 'POST', body, auth: false }),
@@ -77,8 +96,12 @@ export const authApi = {
 };
 
 export const profileApi = {
-  get: () => api<Profile>('/profile'),
-  patch: (body: ProfilePatch) => api<Profile>('/profile', { method: 'PATCH', body }),
+  get: () => api<WireProfile>('/profile').then(toProfile),
+  patch: ({ onboarding_step, ...rest }: ProfilePatch) =>
+    api<WireProfile | undefined>('/profile', {
+      method: 'PATCH',
+      body: onboarding_step == null ? rest : { ...rest, onboarding_step: String(onboarding_step) },
+    }).then((p) => (p ? toProfile(p) : undefined)),
   completeOnboarding: () => api<CompleteOnboardingResponse>('/profile/complete-onboarding', { method: 'POST' }),
   getMealSchedule: () => api<MealWindow[]>('/profile/meal-schedule'),
   putMealSchedule: (windows: MealWindow[]) =>
@@ -113,10 +136,10 @@ export const foodsApi = {
 };
 
 export const logsApi = {
-  list: (date?: string) => api<FoodLog[] | Paginated<FoodLog>>('/logs', { query: { date } }).then(asList),
-  create: (body: CreateFoodLogRequest) => api<FoodLog>('/logs', { method: 'POST', body }),
+  list: (date?: string) => api<WireFoodLog[] | Paginated<WireFoodLog>>('/logs', { query: { date } }).then((d) => asList(d).map(toLog)),
+  create: (body: CreateFoodLogRequest) => api<WireFoodLog>('/logs', { method: 'POST', body }).then(toLog),
   update: (id: string, body: UpdateFoodLogRequest) =>
-    api<FoodLog>(`/logs/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+    api<WireFoodLog>(`/logs/${encodeURIComponent(id)}`, { method: 'PATCH', body }).then(toLog),
   remove: (id: string) => api<void>(`/logs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   confirm: (id: string) => api<FoodLog>(`/logs/${encodeURIComponent(id)}/confirm`, { method: 'POST' }),
   repeat: (source_date: string, meal_period: MealPeriod) =>
@@ -217,15 +240,15 @@ export const providersApi = {
 };
 
 export const ordersApi = {
-  draft: (body: OrderDraftRequest) => api<Order>('/orders/draft', { method: 'POST', body }),
+  draft: (body: OrderDraftRequest) => api<WireOrder>('/orders/draft', { method: 'POST', body }).then(toOrder),
   confirm: (id: string, body: OrderConfirmRequest, idempotencyKey: string) =>
-    api<Order>(`/orders/${encodeURIComponent(id)}/confirm`, {
+    api<WireOrder>(`/orders/${encodeURIComponent(id)}/confirm`, {
       method: 'POST',
       body,
       headers: { 'Idempotency-Key': idempotencyKey },
-    }),
-  list: () => api<Order[] | Paginated<Order>>('/orders').then(asList),
-  get: (id: string) => api<Order>(`/orders/${encodeURIComponent(id)}`),
+    }).then(toOrder),
+  list: () => api<WireOrder[] | Paginated<WireOrder>>('/orders').then((d) => asList(d).map(toOrder)),
+  get: (id: string) => api<WireOrder>(`/orders/${encodeURIComponent(id)}`).then(toOrder),
   logConsumption: (id: string, body: LogConsumptionRequest) =>
     api<FoodLog[]>(`/orders/${encodeURIComponent(id)}/log-consumption`, { method: 'POST', body }),
 };

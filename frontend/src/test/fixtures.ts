@@ -73,7 +73,7 @@ export const orderFixture = (over: Partial<Order> = {}): Order => ({
   items: [{ external_item_id: 'm1', name: 'Paneer tikka bowl', quantity: 2, price_inr: 249 }],
   delivery_address_label: 'Home',
   total_inr: 538,
-  payment_method: 'cod',
+  payment_method: 'cash_on_delivery',
   is_mock: true,
   confirmed_at: null,
   created_at: '2026-12-02T12:00:00+05:30',

@@ -131,8 +131,8 @@ export function DiscoverPage() {
   );
 }
 
-const safetyMeta: Record<SafetyResult['decision'], { variant: 'success' | 'warning' | 'danger'; title: string; Icon: typeof ShieldCheck }> = {
-  allow: { variant: 'success', title: 'No conflicts found with your allergies or diet', Icon: ShieldCheck },
+const safetyMeta: Record<SafetyResult['verdict'] | 'escalate', { variant: 'success' | 'warning' | 'danger'; title: string; Icon: typeof ShieldCheck }> = {
+  ok: { variant: 'success', title: 'No known conflict with your allergies or diet', Icon: ShieldCheck },
   warn: { variant: 'warning', title: 'Check before eating', Icon: AlertTriangle },
   exclude: { variant: 'danger', title: 'Not suitable for you', Icon: ShieldX },
   escalate: { variant: 'danger', title: 'Please check with a professional', Icon: ShieldX },
@@ -142,7 +142,7 @@ export function SafetyPanel({ foodId }: { foodId: string }) {
   const q = useQuery({ queryKey: qk.foodSafety(foodId), queryFn: () => foodsApi.safety(foodId) });
   if (q.isPending) return <ListSkeleton rows={1} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Safety check unavailable" />;
-  const meta = safetyMeta[q.data.decision] ?? safetyMeta.warn;
+  const meta = safetyMeta[q.data.escalate && q.data.verdict !== 'exclude' ? 'escalate' : q.data.verdict] ?? safetyMeta.warn;
   const lines = [...(q.data.reasons ?? []), ...(q.data.warnings ?? [])];
   return (
     <Alert variant={meta.variant} title={meta.title} role="status">

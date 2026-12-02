@@ -49,7 +49,7 @@ describe('order confirmation', () => {
     await user.click(place);
     expect(await screen.findByText('Order history')).toBeInTheDocument();
     expect(headers?.get('idempotency-key')).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(body).toEqual({ confirm_items: true, confirm_address: true, confirm_total_inr: 538, confirm_payment_method: 'cod' });
+    expect(body).toEqual({ confirm_items: true, confirm_address: true, confirm_total_inr: 538, confirm_payment_method: 'cash_on_delivery' });
   });
 
   it('reuses the same Idempotency-Key on retry and resets checks after a 409 total mismatch', async () => {

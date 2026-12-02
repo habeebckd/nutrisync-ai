@@ -26,7 +26,7 @@ export interface OrderReviewState {
   query?: string;
 }
 
-const paymentLabel = (m: string | null) => (!m || m.toLowerCase() === 'cod' ? 'Cash on delivery' : label(m));
+const paymentLabel = (m: string | null) => (!m || m === 'cash_on_delivery' ? 'Cash on delivery' : label(m));
 
 function DraftBuilder({ initial, onCreated }: { initial: OrderReviewState; onCreated: (o: Order) => void }) {
   const providers = useQuery({ queryKey: qk.providers, queryFn: providersApi.list });
@@ -166,7 +166,7 @@ export function ConfirmOrder({ order, onPlaced }: { order: Order; onPlaced: (o: 
   // One key per draft so retries of the same confirmation are safe.
   const [idempotencyKey] = useState(newIdempotencyKey);
   const [checks, setChecks] = useState({ items: false, address: false, total: false, payment: false });
-  const payment = order.payment_method ?? 'cod';
+  const payment = order.payment_method ?? order.payment_methods_available?.[0] ?? 'cash_on_delivery';
   const confirm = useMutation({
     mutationFn: () =>
       ordersApi.confirm(
