@@ -604,6 +604,19 @@ export interface NotificationPreferences {
   max_per_day: number;
 }
 
+export interface Reminder {
+  id: string;
+  kind: 'meal' | 'water' | 'summary';
+  title: string;
+  body: string;
+  link: string;
+}
+
+export interface DueReminders {
+  max_per_day: number;
+  items: Reminder[];
+}
+
 // ---------- Admin (inferred) ----------
 
 export interface AdminFood {

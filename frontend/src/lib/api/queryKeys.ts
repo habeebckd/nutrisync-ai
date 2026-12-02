@@ -35,6 +35,7 @@ export const qk = {
   orders: ['orders'] as const,
   order: (id: string) => ['orders', id] as const,
   notifications: ['notifications'] as const,
+  remindersDue: ['notifications', 'due'] as const,
   admin: (section: string, params?: object) => ['admin', section, params ?? {}] as const,
 };
 

@@ -12,6 +12,7 @@ from app.api.deps import CurrentUser, DbSession, client_ip
 from app.models.admin import NotificationPreference
 from app.schemas.common import ResponseSchema, Schema
 from app.services import privacy
+from app.services import reminders
 from app.services.analytics import AnalyticsSummary, summary
 
 analytics_router = APIRouter(prefix="/analytics", tags=["analytics"])
@@ -30,8 +31,9 @@ def analytics_summary(
 
 
 class NotificationPrefs(Schema):
-    meal_reminders: bool = True
-    water_reminders: bool = True
+    # Reminders are opt-in.
+    meal_reminders: bool = False
+    water_reminders: bool = False
     daily_summary: bool = False
     quiet_start: time | None = None
     quiet_end: time | None = None
@@ -60,6 +62,25 @@ def put_preferences(body: NotificationPrefs, user: CurrentUser, db: DbSession) -
         setattr(row, key, value)
     db.commit()
     return NotificationPrefsOut.model_validate(row)
+
+
+class ReminderOut(ResponseSchema):
+    id: str
+    kind: Literal["meal", "water", "summary"]
+    title: str
+    body: str
+    link: str
+
+
+class DueReminders(ResponseSchema):
+    max_per_day: int
+    items: list[ReminderOut]
+
+
+@notifications_router.get("/due", response_model=DueReminders)
+def due(user: CurrentUser, db: DbSession) -> DueReminders:
+    prefs, items = reminders.reminders_for(db, user)
+    return DueReminders(max_per_day=prefs.max_per_day, items=[ReminderOut.model_validate(i) for i in items])
 
 
 @privacy_router.get("/export")

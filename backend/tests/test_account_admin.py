@@ -79,7 +79,7 @@ def test_notification_preferences(client, register) -> None:
     url = f"{API}/notifications/preferences"
     defaults = client.get(url, headers=mine).json()
     assert defaults["max_per_day"] == 4 and defaults["quiet_start"] is None
-    new = {**defaults, "meal_reminders": False, "quiet_start": "22:00", "quiet_end": "07:00"}
+    new = {**defaults, "meal_reminders": True, "quiet_start": "22:00", "quiet_end": "07:00"}
     assert client.put(url, headers=mine, json=new).json() == new
     assert client.get(url, headers=mine).json() == new
     assert client.get(url, headers=other).json() == defaults

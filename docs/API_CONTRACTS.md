@@ -144,7 +144,8 @@ Tools available to the model: `get_profile_summary` (no medications/conditions t
 
 | Method | Path |
 |--------|------|
-| GET/PUT | `/notifications/preferences` |
+| GET/PUT | `/notifications/preferences` (all reminders off by default) |
+| GET | `/notifications/due` → `{max_per_day, items: [{id, kind, title, body, link}]}`; the client shows each id once |
 | GET | `/privacy/export` (JSON of all user data) |
 | DELETE | `/privacy/account` (`{confirm: "DELETE"}`) → soft delete + purge within retention |
 

@@ -69,8 +69,8 @@ class NotificationPreference(Base):
     __tablename__ = "notification_preferences"
 
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
-    meal_reminders: Mapped[bool] = mapped_column(Boolean, default=True)
-    water_reminders: Mapped[bool] = mapped_column(Boolean, default=True)
+    meal_reminders: Mapped[bool] = mapped_column(Boolean, default=False)
+    water_reminders: Mapped[bool] = mapped_column(Boolean, default=False)
     daily_summary: Mapped[bool] = mapped_column(Boolean, default=False)
     quiet_start: Mapped[time | None] = mapped_column(Time)
     quiet_end: Mapped[time | None] = mapped_column(Time)
