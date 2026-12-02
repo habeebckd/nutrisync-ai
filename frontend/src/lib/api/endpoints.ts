@@ -15,6 +15,7 @@ import type {
   CompleteOnboardingResponse,
   CreateFoodLogRequest,
   DailyLedger,
+  DueReminders,
   FeatureFlag,
   FoodDetail,
   FoodLog,
@@ -258,6 +259,7 @@ export const assistantApi = {
 };
 
 export const notificationsApi = {
+  due: () => api<DueReminders>('/notifications/due'),
   get: () => api<NotificationPreferences>('/notifications/preferences'),
   put: (body: NotificationPreferences) =>
     api<NotificationPreferences>('/notifications/preferences', { method: 'PUT', body }),

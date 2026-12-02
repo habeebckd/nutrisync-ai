@@ -34,6 +34,7 @@ import { useLogout } from '@/features/auth/hooks';
 import { type HealthValues, hasHealthData, healthSchema } from '@/features/onboarding/schemas';
 import { HEALTH_DEFAULTS } from '@/features/onboarding/steps/HealthStep';
 import { TargetSummary } from '@/features/onboarding/TargetsRevealPage';
+import { BrowserPermission } from '@/features/reminders/Reminders';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { notificationsApi, privacyApi, profileApi, providersApi, targetsApi } from '@/lib/api/endpoints';
 import { invalidateAfterProfile, qk } from '@/lib/api/queryKeys';
@@ -127,6 +128,7 @@ export function NotificationsPage() {
     mutationFn: notificationsApi.put,
     onSuccess: (d) => {
       qc.setQueryData(qk.notifications, d ?? prefs);
+      void qc.invalidateQueries({ queryKey: qk.remindersDue });
       toast({ title: 'Preferences saved', variant: 'success' });
     },
     onError: (e) => toast({ title: 'Could not save', description: errorMessage(e), variant: 'error' }),
@@ -172,6 +174,7 @@ export function NotificationsPage() {
                     )}
                   </Field>
                 </div>
+                <BrowserPermission />
                 <div className="pt-3">
                   <Button onClick={() => save.mutate(prefs)} loading={save.isPending}>
                     Save preferences

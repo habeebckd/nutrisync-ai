@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router';
 import { Toaster } from '@/components/feedback/states';
 import { Button } from '@/components/ui/button';
 import { useLogout } from '@/features/auth/hooks';
+import { Reminders } from '@/features/reminders/Reminders';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 import { BrandLogo } from './BrandLogo';
@@ -76,6 +77,7 @@ export function AppShell() {
         </header>
 
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-28 focus:outline-none md:px-8 md:pt-8 md:pb-12">
+          <Reminders />
           <Outlet />
         </main>
       </div>
