@@ -282,6 +282,10 @@ export const assistantApi = {
 
 export const notificationsApi = {
   due: () => api<DueReminders>('/notifications/due'),
+  push: () => api<{ available: boolean; public_key: string | null }>('/notifications/push'),
+  pushAdd: (body: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    api<void>('/notifications/push', { method: 'POST', body }),
+  pushRemove: (endpoint: string) => api<void>('/notifications/push', { method: 'DELETE', body: { endpoint } }),
   get: () => api<NotificationPreferences>('/notifications/preferences'),
   put: (body: NotificationPreferences) =>
     api<NotificationPreferences>('/notifications/preferences', { method: 'PUT', body }),

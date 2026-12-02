@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     smtp_password: str | None = Field(default=None, repr=False)
     smtp_from: str | None = None
 
+    # Push reminders while the app is closed. All three are needed (see app.services.push).
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = Field(default=None, repr=False)
+    vapid_subject: str | None = None  # "mailto:you@example.com"
+
     rate_limit_enabled: bool = True
     rate_limit_auth_per_minute: int = 20
     rate_limit_assistant_per_minute: int = 30

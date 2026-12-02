@@ -16,18 +16,41 @@ services:
     image: redis:7-alpine
     ports: ["6379:6379"]
 
-  api:
+  migrate:
     build: ./backend
     env_file: .env
-    environment:
+    environment: &backend-env
       DATABASE_URL: postgresql+psycopg://nutrisync:nutrisync@db:5432/nutrisync
       REDIS_URL: redis://redis:6379/0
-    ports: ["8000:8000"]
+    command: sh -c "alembic upgrade head && python -m app.seed.run"
+    healthcheck:
+      disable: true
     depends_on:
       db:
         condition: service_healthy
+
+  api:
+    build: ./backend
+    env_file: .env
+    environment: *backend-env
+    ports: ["8000:8000"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_started
+
+  # Reminders and account cleanup. Run exactly one copy.
+  worker:
+    build: ./backend
+    env_file: .env
+    environment: *backend-env
+    command: python -m app.worker
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   web:
     build:
