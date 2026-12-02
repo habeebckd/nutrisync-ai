@@ -174,3 +174,28 @@ class BodyMetricOut(ResponseSchema):
     weight_kg: float | None
     steps: int | None
     active_minutes: int | None
+
+
+class ParseTextIn(Schema):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class FoodLogDraft(ResponseSchema):
+    food_id: uuid.UUID
+    name: str
+    quantity: float
+    unit: str
+    serving_label: str | None
+    grams: float | None
+    nutrients: Nutrients
+    confidence: Confidence
+    data_source: str
+    meal_period: str
+    source_text: str
+    warnings: list[str]
+    status: Literal["draft"] = "draft"
+
+
+class ParseTextOut(ResponseSchema):
+    drafts: list[FoodLogDraft]
+    unmatched: list[str]

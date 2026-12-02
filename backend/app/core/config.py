@@ -54,7 +54,10 @@ class Settings(BaseSettings):
 
     llm_provider: Literal["mock", "anthropic"] = "mock"
     llm_model: str = "claude-sonnet-5-5"
-    llm_max_tokens: int = 1024
+    llm_max_tokens: int = 16000
+    llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
+    llm_server_fallback: bool = True  # server-side refusal fallback (beta) for claude-* models
+    llm_max_tool_rounds: int = 4
     anthropic_api_key: str | None = None
 
     reco_weights: dict[str, float] = Field(default_factory=lambda: dict(DEFAULT_RECO_WEIGHTS))

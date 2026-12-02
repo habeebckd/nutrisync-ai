@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app import __version__
-from app.api.v1 import auth, foods, logs, profile, targets, tracking
+from app.api.v1 import assistant, auth, foods, logs, profile, recommendations, targets, tracking
 
 api_router = APIRouter()
 
@@ -22,3 +22,5 @@ api_router.include_router(logs.router)
 api_router.include_router(logs.ledger_router)
 api_router.include_router(tracking.water_router)
 api_router.include_router(tracking.metrics_router)
+api_router.include_router(recommendations.router)
+api_router.include_router(assistant.router)
