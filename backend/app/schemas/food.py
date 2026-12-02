@@ -181,6 +181,17 @@ class ParseTextIn(Schema):
     text: str = Field(min_length=1, max_length=1000)
 
 
+class ParseImageIn(Schema):
+    image_base64: str = Field(min_length=4, max_length=4_200_000, repr=False)
+    media_type: Literal["image/jpeg", "image/png", "image/webp"]
+    kind: Literal["meal", "receipt"] = "meal"
+    consent: bool = False
+
+
+class ImageStatus(ResponseSchema):
+    available: bool
+
+
 class FoodLogDraft(ResponseSchema):
     food_id: uuid.UUID
     name: str

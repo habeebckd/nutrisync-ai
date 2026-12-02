@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ImagePlus, Plus, Search, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Plus, Search, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { ConfidenceChip, EmptyState, QueryView } from '@/components/feedback/states';
 import { NutrientLine } from '@/components/nutrition';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Alert, PageHeader } from '@/components/ui/misc';
@@ -16,9 +16,10 @@ import { foodsApi, logsApi } from '@/lib/api/endpoints';
 import { invalidateAfterFoodLog, qk } from '@/lib/api/queryKeys';
 import { label } from '@/lib/utils';
 import { toast } from '@/stores/ui';
-import { type CreateFoodLogRequest, type FoodLogDraft, MEAL_PERIODS, type MealPeriod } from '@/types/api';
+import { type CreateFoodLogRequest, type FoodLogDraft, type LogInputSource, MEAL_PERIODS, type MealPeriod, type ParseTextResponse } from '@/types/api';
 import { LogFoodForm } from './LogFoodForm';
 import { LogNav } from './LogNav';
+import { VoiceButton } from './VoiceButton';
 
 export function ManualLogPage() {
   const [q, setQ] = useState('');
@@ -93,19 +94,32 @@ interface EditableDraft extends FoodLogDraft {
   include: boolean;
 }
 
+interface TextLogState {
+  text?: string;
+  parsed?: ParseTextResponse;
+  source?: LogInputSource;
+}
+
+/** Receipt lines start unticked: buying food is not eating it. */
+const toEditable = (res: ParseTextResponse, source?: LogInputSource): EditableDraft[] =>
+  res.drafts.map((d, i) => ({ ...d, key: `${i}-${d.name}`, include: d.food_id !== null && source !== 'receipt' }));
+
 export function TextLogPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
-  const [text, setText] = useState<string>(() => (location.state as { text?: string } | null)?.text ?? '');
+  const given = location.state as TextLogState | null;
+  const [text, setText] = useState<string>(given?.text ?? '');
+  const [source, setSource] = useState<LogInputSource>(given?.source ?? 'ai_text');
   const [period, setPeriod] = useState<MealPeriod | ''>('');
-  const [drafts, setDrafts] = useState<EditableDraft[] | null>(null);
-  const [unmatched, setUnmatched] = useState<string[]>([]);
+  const [drafts, setDrafts] = useState<EditableDraft[] | null>(() => (given?.parsed ? toEditable(given.parsed, given.source) : null));
+  const [unmatched, setUnmatched] = useState<string[]>(given?.parsed?.unmatched ?? []);
 
   const parse = useMutation({
     mutationFn: (t: string) => logsApi.parseText(t),
     onSuccess: (res) => {
-      setDrafts(res.drafts.map((d, i) => ({ ...d, key: `${i}-${d.name}`, include: d.food_id !== null })));
+      if (source !== 'voice') setSource('ai_text');
+      setDrafts(toEditable(res));
       setUnmatched(res.unmatched);
     },
   });
@@ -122,7 +136,7 @@ export function TextLogPage() {
           unit: d.unit,
           meal_period: period || d.meal_period || undefined,
           status: 'confirmed',
-          source: 'ai_text',
+          source,
         };
         try {
           await logsApi.create(body);
@@ -165,7 +179,16 @@ export function TextLogPage() {
             placeholder="2 rotis, dal and a bowl of curd"
             value={text}
             maxLength={500}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (source !== 'voice') setSource('ai_text');
+            }}
+          />
+          <VoiceButton
+            onText={(spoken) => {
+              setText((t) => `${t} ${spoken}`.trim().slice(0, 500));
+              setSource('voice');
+            }}
           />
           <div className="flex flex-wrap items-center gap-2">
             <Select aria-label="Meal" className="w-auto" value={period} onChange={(e) => setPeriod(e.target.value as MealPeriod | '')}>
@@ -249,71 +272,6 @@ export function TextLogPage() {
           </Button>
         </section>
       )}
-    </div>
-  );
-}
-
-export function PhotoLogPage() {
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [text, setText] = useState('');
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
-  return (
-    <div>
-      <PageHeader title="Log food" description="Photo logging" />
-      <LogNav />
-      <Alert variant="info" title="Preview feature">
-        Automatic food recognition from photos is not available yet. Your photo stays on this device and is not uploaded. Add a short
-        description and we will turn it into editable drafts for you to check.
-      </Alert>
-      <Card className="mt-4">
-        <CardHeader>
-          <CardTitle>Your meal photo</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <label
-            htmlFor="photo"
-            className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
-          >
-            {preview ? (
-              <img src={preview} alt="Selected meal" className="max-h-64 rounded-lg object-contain" />
-            ) : (
-              <>
-                <ImagePlus className="size-8" aria-hidden />
-                Choose or take a photo
-              </>
-            )}
-            <input
-              id="photo"
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="sr-only"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          <div className="space-y-1.5">
-            <label htmlFor="photo-desc" className="text-sm font-medium">
-              What is in the photo?
-            </label>
-            <Textarea id="photo-desc" placeholder="e.g. 1 plate veg biryani and raita" value={text} onChange={(e) => setText(e.target.value)} />
-          </div>
-          <Button
-            disabled={text.trim().length < 2}
-            onClick={() => navigate('/app/log/text', { state: { text: text.trim() } })}
-          >
-            Create editable drafts
-          </Button>
-        </CardContent>
-      </Card>
     </div>
   );
 }

@@ -33,7 +33,7 @@ const FoodDetailPage = named(foods, 'FoodDetailPage');
 const RecommendationsPage = named(foods, 'RecommendationsPage');
 const ManualLogPage = named(logs, 'ManualLogPage');
 const TextLogPage = named(logs, 'TextLogPage');
-const PhotoLogPage = named(logs, 'PhotoLogPage');
+const PhotoLogPage = named(() => import('@/features/log/PhotoLogPage'), 'PhotoLogPage');
 const HistoryPage = named(tracking, 'HistoryPage');
 const DailyReportPage = named(tracking, 'DailyReportPage');
 const AnalyticsPage = named(tracking, 'AnalyticsPage');

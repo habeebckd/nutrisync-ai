@@ -37,6 +37,7 @@ import type {
   OrderConfirmRequest,
   OrderDraftRequest,
   Paginated,
+  ParseImageRequest,
   ParseTextResponse,
   PantryItem,
   PantryItemInput,
@@ -160,6 +161,8 @@ export const logsApi = {
     withAllergyConfirm((ack) =>
       api<FoodLog[]>('/logs/repeat', { method: 'POST', body: { source_date, meal_period }, query: ackQuery(ack) }),
     ),
+  imageStatus: () => api<{ available: boolean }>('/logs/parse-image'),
+  parseImage: (body: ParseImageRequest) => api<ParseTextResponse>('/logs/parse-image', { method: 'POST', body }),
   parseText: (text: string) => api<ParseTextResponse>('/logs/parse-text', { method: 'POST', body: { text } }),
 };
 
