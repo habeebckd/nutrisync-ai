@@ -22,6 +22,7 @@ function named<M extends Record<string, unknown>>(loader: () => Promise<M>, key:
 }
 const foods = () => import('@/features/foods/pages');
 const logs = () => import('@/features/log/pages');
+const barcode = () => import('@/features/log/BarcodeLogPage');
 const tracking = () => import('@/features/tracking/pages');
 const kitchen = () => import('@/features/kitchen/pages');
 const orders = () => import('@/features/orders/pages');
@@ -46,6 +47,7 @@ const PlannerPage = named(kitchen, 'PlannerPage');
 const OrdersPage = named(orders, 'OrdersPage');
 const OrderReviewPage = named(orders, 'OrderReviewPage');
 const ProfilePage = named(settings, 'ProfilePage');
+const BarcodeLogPage = named(barcode, 'BarcodeLogPage');
 const NotificationsPage = named(settings, 'NotificationsPage');
 const IntegrationsPage = named(settings, 'IntegrationsPage');
 const PrivacyPage = named(settings, 'PrivacyPage');
@@ -82,6 +84,7 @@ export const routes: RouteObject[] = [
               { path: 'recommendations', element: s(<RecommendationsPage />) },
               { path: 'log', element: s(<ManualLogPage />) },
               { path: 'log/text', element: s(<TextLogPage />) },
+              { path: 'log/barcode', element: s(<BarcodeLogPage />) },
               { path: 'log/photo', element: s(<PhotoLogPage />) },
               { path: 'history', element: s(<HistoryPage />) },
               { path: 'report', element: s(<DailyReportPage />) },

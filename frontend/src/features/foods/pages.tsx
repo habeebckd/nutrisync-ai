@@ -142,8 +142,12 @@ export function SafetyPanel({ foodId }: { foodId: string }) {
   const q = useQuery({ queryKey: qk.foodSafety(foodId), queryFn: () => foodsApi.safety(foodId) });
   if (q.isPending) return <ListSkeleton rows={1} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Safety check unavailable" />;
-  const meta = safetyMeta[q.data.escalate && q.data.verdict !== 'exclude' ? 'escalate' : q.data.verdict] ?? safetyMeta.warn;
-  const lines = [...(q.data.reasons ?? []), ...(q.data.warnings ?? [])];
+  return <SafetyAlert result={q.data} />;
+}
+
+export function SafetyAlert({ result }: { result: SafetyResult }) {
+  const meta = safetyMeta[result.escalate && result.verdict !== 'exclude' ? 'escalate' : result.verdict] ?? safetyMeta.warn;
+  const lines = [...(result.reasons ?? []), ...(result.warnings ?? [])];
   return (
     <Alert variant={meta.variant} title={meta.title} role="status">
       {lines.length > 0 && (

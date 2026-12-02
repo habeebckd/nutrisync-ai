@@ -7,9 +7,11 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.pagination import PageParams, page_params
-from app.schemas.common import DietType, Page
+from app.schemas.common import DietType, Nutrients, Page
+from app.schemas.barcode import BarcodeProduct
 from app.schemas.food import FoodDetail, FoodSummary
 from app.schemas.safety import SafetyResultOut
+from app.services import barcode as barcode_service
 from app.services import foods as food_service
 from app.services.safety import engine as safety
 
@@ -31,6 +33,22 @@ def list_foods(
         page=paging.page,
         page_size=paging.page_size,
         total=len(foods),
+    )
+
+
+@router.get("/barcode/{code}", response_model=BarcodeProduct)
+def barcode_lookup(code: str, user: CurrentUser, db: DbSession) -> BarcodeProduct:
+    product = barcode_service.lookup(code)
+    item = product.safety_item()
+    return BarcodeProduct(
+        barcode=product.barcode,
+        name=product.name,
+        brand=product.brand,
+        per_100=Nutrients(**product.per_100),
+        confidence=product.confidence,  # type: ignore[arg-type]
+        data_source=barcode_service.SOURCE,
+        attribution=barcode_service.ATTRIBUTION,
+        safety=SafetyResultOut(**safety.result_out(item, safety.evaluate(item, safety.build_context(db, user)))),
     )
 
 

@@ -67,6 +67,7 @@ When `restricted` is true, `energy_kcal` is maintenance (no deficit) and `restri
 | Method | Path | Notes |
 |--------|------|-------|
 | GET | `/foods?q=&diet_type=&category=&page=` | Searches name + aliases. `FoodSummary[]` paginated |
+| GET | `/foods/barcode/{code}` | Packaged food from Open Food Facts: `{barcode, name, brand, per_100, confidence, data_source, attribution, safety}` |
 | GET | `/foods/{id}` | `FoodDetail` (servings, aliases, allergens, ingredients, nutrients per 100 g, source, confidence) |
 | GET | `/foods/{id}/safety` | Safety evaluation for current user: `SafetyResult` |
 
