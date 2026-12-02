@@ -36,7 +36,7 @@ FastAPI app ──────────────────────�
 
 ## Auth decision
 
-Spec prefers Supabase Auth. To keep local development and CI self-contained, the API ships a local JWT provider behind an `AuthProvider` interface; `AUTH_PROVIDER=supabase` validates Supabase JWTs instead. See DECISION_LOG D-002.
+Spec prefers Supabase Auth. To keep local development and CI self-contained, the API ships a local JWT provider behind an `AuthProvider` interface; Supabase is planned but not implemented. See DECISION_LOG D-002.
 
 ## Cross-cutting
 
