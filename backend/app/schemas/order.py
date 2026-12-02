@@ -95,6 +95,7 @@ class OrderItemOut(ResponseSchema):
     restaurant: str | None = None
     quantity: int
     unit_price_inr: float | None
+    price_inr: float | None = None  # same as unit_price_inr
     line_total_inr: float
     food_id: uuid.UUID | None
     warnings: list[str] = Field(default_factory=list)

@@ -89,6 +89,7 @@ def _checked_items(db: Session, user: User, quote: Quote) -> list[dict[str, Any]
                 "restaurant": line.item.restaurant,
                 "quantity": line.quantity,
                 "unit_price_inr": line.item.price_inr,
+                "price_inr": line.item.price_inr,
                 "line_total_inr": line.line_total,
                 "food_id": str(food.id) if food else None,
                 "portion_grams": line.item.portion_grams,
