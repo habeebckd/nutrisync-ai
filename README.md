@@ -19,7 +19,7 @@ Intelligent personal nutrition and food recommendation platform for India. It tr
 
 ## Stack
 
-React 19 · TypeScript · Vite · Tailwind · TanStack Query · Zustand · React Hook Form · Zod — FastAPI · SQLAlchemy 2 · Alembic · Pydantic v2 · PostgreSQL · Redis — Docker Compose — Pytest · Vitest
+React 19 · TypeScript · Vite · Tailwind · TanStack Query · Zustand · React Hook Form · Zod — FastAPI · SQLAlchemy 2 · Alembic · Pydantic v2 · PostgreSQL · Redis — Docker Compose — Pytest · Vitest · Playwright
 
 ## Quick start
 
@@ -28,7 +28,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-The Docker stack has not been tested yet.
+The stack creates the database tables and sample foods by itself. Fill `JWT_SECRET` and `FIELD_ENCRYPTION_KEY` in `.env` first.
 
 Or run each part directly — see [AGENTS.md](AGENTS.md#commands) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 

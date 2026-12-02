@@ -5,7 +5,7 @@
 - Sensitive health fields encrypted at rest with Fernet (`FIELD_ENCRYPTION_KEY`); key never in repo.
 - Ownership: every private query filters by `current_user.id`; tests cover cross-user access (404, not 403, to avoid enumeration).
 - RBAC: `user`, `admin`, `clinical_reviewer`, `support`. Admin endpoints never return health profiles.
-- Input validation via Pydantic; upload limits (5 MB, image MIME allowlist) for photo features.
+- Input validation via Pydantic; photos are limited to 3 MB, checked by type and first bytes, sent only after consent, and never stored.
 - Rate limiting on `/auth/*` and `/assistant/*`.
 - CORS allowlist; security headers middleware.
 - Logging: redaction filter drops `medications`, `conditions`, `clinician_instructions`, `password`, `token`, `authorization`.

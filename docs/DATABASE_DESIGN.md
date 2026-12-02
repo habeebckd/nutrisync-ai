@@ -67,4 +67,6 @@ Every private table has `user_id` FK → `users.id ON DELETE CASCADE` and an ind
 | `feature_flags` | key (PK), enabled, description, updated_at | |
 | `audit_logs` | id, actor_user_id, action, entity, entity_id, metadata (JSON, no PHI), ip_hash, created_at | Append-only. |
 | `ai_usage` | id, user_id, provider, model, input_tokens, output_tokens, cost_usd, tool_calls, created_at | |
+| `push_subscriptions` | id, user_id, endpoint (unique), p256dh, auth, created_at | One per browser; never exported |
+| `reminder_deliveries` | user_id + reminder_id (PK), local_date | Stops repeats; kept 7 days |
 | `notification_preferences` | user_id (PK), meal_reminders, water_reminders, daily_summary, quiet_start, quiet_end, max_per_day | |
