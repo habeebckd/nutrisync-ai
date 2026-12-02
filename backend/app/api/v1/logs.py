@@ -6,9 +6,18 @@ from datetime import date
 from fastapi import APIRouter, Response, status
 
 from app.api.deps import CurrentUser, DbSession
-from app.schemas.food import DailyLedger, FoodLogCreate, FoodLogOut, FoodLogPatch, RepeatIn
+from app.schemas.food import (
+    DailyLedger,
+    FoodLogCreate,
+    FoodLogOut,
+    FoodLogPatch,
+    ParseTextIn,
+    ParseTextOut,
+    RepeatIn,
+)
 from app.services.ledger import logs as log_service
 from app.services.ledger.daily import build_ledger
+from app.services.ledger.parse import parse_text
 from app.services.profile import ensure_profile, local_today
 
 router = APIRouter(prefix="/logs", tags=["logs"])
@@ -33,6 +42,12 @@ def repeat(body: RepeatIn, user: CurrentUser, db: DbSession) -> list[FoodLogOut]
     logs = log_service.repeat_logs(db, user, body.source_date, body.meal_period)
     db.commit()
     return [log_service.to_out(log) for log in logs]
+
+
+@router.post("/parse-text", response_model=ParseTextOut)
+def parse(body: ParseTextIn, user: CurrentUser, db: DbSession) -> ParseTextOut:
+    """Drafts are never saved here; the client confirms them via POST /logs."""
+    return parse_text(db, user, body.text)
 
 
 @router.patch("/{log_id}", response_model=FoodLogOut)
