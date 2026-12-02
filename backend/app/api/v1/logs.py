@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import uuid
+from datetime import date
+
+from fastapi import APIRouter, Response, status
+
+from app.api.deps import CurrentUser, DbSession
+from app.schemas.food import DailyLedger, FoodLogCreate, FoodLogOut, FoodLogPatch, RepeatIn
+from app.services.ledger import logs as log_service
+from app.services.ledger.daily import build_ledger
+from app.services.profile import ensure_profile, local_today
+
+router = APIRouter(prefix="/logs", tags=["logs"])
+ledger_router = APIRouter(prefix="/ledger", tags=["ledger"])
+
+
+@router.get("", response_model=list[FoodLogOut])
+def list_logs(user: CurrentUser, db: DbSession, date: date | None = None) -> list[FoodLogOut]:
+    local_date = date or local_today(ensure_profile(db, user))
+    return [log_service.to_out(log) for log in log_service.logs_for_date(db, user.id, local_date)]
+
+
+@router.post("", response_model=FoodLogOut, status_code=status.HTTP_201_CREATED)
+def create_log(body: FoodLogCreate, user: CurrentUser, db: DbSession) -> FoodLogOut:
+    log = log_service.create_log(db, user, body)
+    db.commit()
+    return log_service.to_out(log)
+
+
+@router.post("/repeat", response_model=list[FoodLogOut], status_code=status.HTTP_201_CREATED)
+def repeat(body: RepeatIn, user: CurrentUser, db: DbSession) -> list[FoodLogOut]:
+    logs = log_service.repeat_logs(db, user, body.source_date, body.meal_period)
+    db.commit()
+    return [log_service.to_out(log) for log in logs]
+
+
+@router.patch("/{log_id}", response_model=FoodLogOut)
+def patch_log(log_id: uuid.UUID, body: FoodLogPatch, user: CurrentUser, db: DbSession) -> FoodLogOut:
+    log = log_service.patch_log(db, log_service.get_log(db, user.id, log_id), body)
+    db.commit()
+    return log_service.to_out(log)
+
+
+@router.delete("/{log_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_log(log_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Response:
+    db.delete(log_service.get_log(db, user.id, log_id))
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{log_id}/confirm", response_model=FoodLogOut)
+def confirm(log_id: uuid.UUID, user: CurrentUser, db: DbSession) -> FoodLogOut:
+    log = log_service.confirm_log(db, log_service.get_log(db, user.id, log_id))
+    db.commit()
+    return log_service.to_out(log)
+
+
+@ledger_router.get("/today", response_model=DailyLedger)
+def ledger_today(user: CurrentUser, db: DbSession) -> DailyLedger:
+    return build_ledger(db, user)
+
+
+@ledger_router.get("", response_model=DailyLedger)
+def ledger_for(user: CurrentUser, db: DbSession, date: date | None = None) -> DailyLedger:
+    return build_ledger(db, user, date)
