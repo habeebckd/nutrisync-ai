@@ -85,7 +85,7 @@ def test_recommendations_api_respects_allergies_and_diet(client: TestClient, aut
     scores = [i["score"] for i in body["items"]]
     assert scores == sorted(scores, reverse=True)
     for item in body["items"]:
-        assert item["mode"] == "log" and item["is_mock"] is False
+        assert item["is_mock"] is (item["mode"] == "order")  # demo provider items are always labelled
         assert item["confidence"] == "estimated" and "Nutrition values are estimates." in item["warnings"]
         assert item["reasons"]
     assert body["supervision_notice"] is None
