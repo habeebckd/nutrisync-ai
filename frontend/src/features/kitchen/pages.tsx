@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import { ConfidenceChip, EmptyState, QueryView } from '@/components/feedback/states';
+import { FoodImage } from '@/components/FoodImage';
 import { NutrientGrid, NutrientLine } from '@/components/nutrition';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -60,19 +61,22 @@ export function RecipesPage() {
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {d.map((r) => (
               <li key={r.id}>
-                <Card className="h-full p-4">
+                <Card className="h-full overflow-hidden">
+                  <FoodImage kind="recipes" id={r.id} name={r.title} className="aspect-[16/10] w-full" />
+                  <div className="p-4">
                   <Link to={`/app/recipes/${r.id}`} className="font-semibold hover:underline">
                     {r.title}
                   </Link>
                   <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                     <Clock className="size-3.5" aria-hidden /> {(r.prep_minutes ?? 0) + (r.cook_minutes ?? 0)} min · serves {r.servings}
-                    {r.cuisine ? ` · ${r.cuisine}` : ''}
+                    {r.cuisine ? ` · ${label(r.cuisine)}` : ''}
                   </p>
                   {r.nutrients_per_serving && <NutrientLine n={r.nutrients_per_serving} className="mt-2 block text-xs" />}
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {r.confidence && <ConfidenceChip confidence={r.confidence} />}
                     {r.diet_type && <Badge variant="muted">{label(r.diet_type)}</Badge>}
                     {typeof r.pantry_match === 'number' && <Badge>{Math.round(r.pantry_match * 100)}% in pantry</Badge>}
+                  </div>
                   </div>
                 </Card>
               </li>
@@ -119,7 +123,8 @@ export function RecipeDetailPage() {
           const current = servings ?? r.servings;
           return (
             <>
-              <PageHeader title={r.title} description={`${(r.prep_minutes ?? 0) + (r.cook_minutes ?? 0)} min${r.cuisine ? ` · ${r.cuisine}` : ''}`} />
+              <PageHeader title={r.title} description={`${(r.prep_minutes ?? 0) + (r.cook_minutes ?? 0)} min${r.cuisine ? ` · ${label(r.cuisine)}` : ''}`} />
+              <FoodImage kind="recipes" id={r.id} name={r.title} credit className="h-56 w-full rounded-card sm:h-72" />
               <Card>
                 <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
                   <CardTitle>Nutrition per serving</CardTitle>

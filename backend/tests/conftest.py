@@ -14,6 +14,7 @@ os.environ["JWT_SECRET"] = secrets.token_urlsafe(48)
 os.environ["FIELD_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
 os.environ["RATE_LIMIT_AUTH_PER_MINUTE"] = "10000"
 os.environ["RATE_LIMIT_ASSISTANT_PER_MINUTE"] = "10000"
+os.environ["FOOD_IMAGES_ENABLED"] = "false"
 os.environ["LLM_PROVIDER"] = "mock"
 os.environ["BCRYPT_ROUNDS"] = "4"
 os.environ.pop("ANTHROPIC_API_KEY", None)

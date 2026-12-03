@@ -1,6 +1,7 @@
 import { AlertTriangle, ChefHat, PlusCircle, ShoppingBag } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { ConfidenceChip, DemoBadge } from '@/components/feedback/states';
+import { FoodImage } from '@/components/FoodImage';
 import { NutrientLine } from '@/components/nutrition';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,8 +37,10 @@ export function RecommendationCard({ r }: { r: Recommendation }) {
   const meta = modeMeta[r.mode];
   const Icon = meta.icon;
   const target = recommendationTarget(r);
+  const photo = r.recipe_id ? { kind: 'recipes' as const, id: r.recipe_id } : { kind: 'foods' as const, id: r.food_id };
   return (
-    <Card className="flex flex-col gap-3 p-4">
+    <Card className="flex flex-col gap-3 overflow-hidden p-4">
+      <FoodImage {...photo} name={r.name} className="-mx-4 -mt-4 aspect-[16/10]" />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-semibold leading-snug">{r.name}</h3>

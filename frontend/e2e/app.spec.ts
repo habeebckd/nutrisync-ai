@@ -148,3 +148,22 @@ test('admin pages work', async ({ page, request }) => {
   await expect(page.getByText(message)).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('a missed breakfast is asked about and logged as breakfast', async ({ page, request }) => {
+  const { email, headers } = await createPerson(request);
+  // The question depends on the time of day, so only that part of the reply is fixed.
+  let missed = ['breakfast', 'lunch'];
+  await page.route('**/ledger/today', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), missed_meal_periods: missed } });
+  });
+  await signIn(page, email);
+  await page.getByLabel('What you had for breakfast').fill('2 idli');
+  await page.getByRole('button', { name: 'Find foods' }).click();
+  await expect(page.getByLabel('Meal', { exact: true })).toHaveValue('breakfast');
+  missed = ['lunch'];
+  await page.getByRole('button', { name: /Confirm and log 1 item/ }).click();
+  await expect(page.getByText('What did you have for lunch?')).toBeVisible();
+  const logs = (await (await request.get(`${API}/logs`, { headers })).json()) as { meal_period: string }[];
+  expect(logs.map((l) => l.meal_period)).toEqual(['breakfast']);
+});

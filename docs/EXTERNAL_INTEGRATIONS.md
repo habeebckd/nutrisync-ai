@@ -10,6 +10,7 @@ Verified against official sources on 2026-12-02. Re-verify before enabling any l
 | Swiggy Instamart (MCP) | Mock adapter only | Same as above | Same as above |
 | Zomato (MCP) | **Not implemented** | Personal-use developer access via form | Manifest states third-party apps are not allowed right now. |
 | USDA FoodData Central | Importer implemented (optional, needs key) | data.gov API key | 1,000 req/h per IP. CC0 licence; attribution requested. |
+| Openverse | Food photos found at runtime; only links are kept, in memory | No auth; 1000 searches a day | Free licences only (CC0, CC BY, CC BY-SA, public domain); author, licence and link are shown. The browser loads the photo from Openverse, which sees the visitor's IP address. Turn off with `FOOD_IMAGES_ENABLED=false`. |
 | Open Food Facts | Barcode lookup at runtime; not stored in the catalogue | No auth for reads; custom User-Agent required | ODbL database / DbCL contents / CC BY-SA images: attribution and share-alike apply to derived databases. 15 req/min product reads, 10 req/min search. |
 | ICMR-NIN IFCT 2017 | **Not imported** | Published book/tables | Redistribution licence unclear; seed data uses only values we label `estimated` with source notes until a licence is confirmed. |
 

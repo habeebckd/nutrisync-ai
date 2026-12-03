@@ -373,6 +373,8 @@ export interface DailyLedger {
   water_ml: number;
   current_meal_period: MealPeriod | null;
   remaining_meal_periods: string[];
+  /** Main meals whose time has passed today with nothing logged. */
+  missed_meal_periods?: MealPeriod[];
   uncertainty: { estimated_share: number; unknown_items: number };
   guidance: string[];
   logs_count: number;
@@ -456,6 +458,14 @@ export interface AnalyticsSummary {
 }
 
 // ---------- Recipes, pantry, grocery, plan (inferred) ----------
+
+export interface FoodImageResult {
+  image: { url: string; source_url: string; author: string; licence: string } | null;
+  /** The photo shows a similar food, not this one. */
+  similar?: boolean;
+  /** The search was busy; ask again later. */
+  retry: boolean;
+}
 
 export interface RecipeSummary {
   id: string;

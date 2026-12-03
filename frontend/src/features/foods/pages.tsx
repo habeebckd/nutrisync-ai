@@ -4,6 +4,7 @@ import type * as React from 'react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { ConfidenceChip, EmptyState, ErrorState, ListSkeleton, QueryView } from '@/components/feedback/states';
+import { FoodImage } from '@/components/FoodImage';
 import { NutrientGrid, NutrientLine } from '@/components/nutrition';
 import { RecommendationCard } from '@/components/RecommendationCard';
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +36,8 @@ export function scaleNutrients(n: Nutrients, factor: number): Nutrients {
 export function FoodRow({ food, action }: { food: FoodSummary; action?: React.ReactNode }) {
   return (
     <li className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5">
-      <div className="min-w-0">
+      <FoodImage kind="foods" id={food.id} name={food.name} category={food.category} className="size-14 shrink-0 rounded-lg" />
+      <div className="min-w-0 flex-1">
         <Link to={`/app/foods/${food.id}`} className="font-medium hover:underline">
           {food.name}
         </Link>
@@ -183,6 +185,7 @@ export function FoodDetailPage() {
               description={[f.cuisine, f.category, label(f.diet_type)].filter(Boolean).join(' · ')}
               actions={<Button onClick={() => setOpen(true)}>Log this food</Button>}
             />
+            <FoodImage kind="foods" id={f.id} name={f.name} category={f.category} credit className="h-56 w-full rounded-card sm:h-72" />
             <SafetyPanel foodId={f.id} />
             <Card>
               <CardHeader className="flex-row items-center justify-between">

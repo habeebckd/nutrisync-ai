@@ -17,6 +17,8 @@ import { useAuthStore } from '@/stores/auth';
 import { toast } from '@/stores/ui';
 import type { DailyLedger, MealPeriod, RecommendationMode } from '@/types/api';
 
+import { MissedMealCard } from './MissedMealCard';
+
 type Mode = 'all' | RecommendationMode;
 
 function LedgerCard({ ledger }: { ledger: DailyLedger }) {
@@ -250,6 +252,7 @@ export default function DashboardPage() {
               registered dietitian for personalised advice.
             </Alert>
           )}
+          <MissedMealCard ledger={ledger.data} />
           <LedgerCard ledger={ledger.data} />
           <RemainingCard ledger={ledger.data} />
           <NextMealCard period={ledger.data.current_meal_period ?? null} />

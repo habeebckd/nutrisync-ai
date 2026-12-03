@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import time
 
 MEAL_ORDER = ("breakfast", "mid_morning", "lunch", "evening_snack", "dinner", "late_night")
+# Snacks are optional, so only these are asked about when nothing was logged.
+MAIN_MEALS = ("breakfast", "lunch", "dinner")
 
 _FALLBACK_BY_HOUR = (
     (5, "breakfast"),

@@ -18,6 +18,7 @@ export const qk = {
   recommendationsFor: (params: object) => ['recommendations', params] as const,
   foods: (params: object) => ['foods', params] as const,
   food: (id: string) => ['food', id] as const,
+  foodImage: (kind: string, id: string) => ['food-image', kind, id] as const,
   foodSafety: (id: string) => ['food', id, 'safety'] as const,
   water: ['water'] as const,
   waterFor: (date: string) => ['water', date] as const,
