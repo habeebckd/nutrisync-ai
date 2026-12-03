@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Sequence
 
@@ -13,6 +14,7 @@ from app.models.food import Food, FoodAlias
 from app.schemas.common import Nutrients
 from app.schemas.food import AllergenOut, FoodDetail, FoodSummary, IngredientOut, ServingOut
 from app.services.diet import diet_allows, sql_diet_candidates
+from app.services.parser import singularise
 from app.services.nutrition.conversion import PER_100G_FIELDS, ServingOption
 
 
@@ -122,3 +124,22 @@ def lookup_by_name(db: Session, text: str) -> Food | None:
         .where(Food.is_active.is_(True), func.lower(FoodAlias.alias) == term)
         .limit(1)
     )
+
+
+def find_by_words(db: Session, text: str) -> Food | None:
+    """Same words in another order: 'white rice' finds 'Rice, cooked (white)'.
+
+    Every word must be in one name. Eaten foods come before raw ingredients, then the shortest name.
+    """
+    need = {singularise(w) for w in re.findall(r"[a-z]+", text.lower())}
+    if not need:
+        return None
+    best: tuple[tuple[bool, int, str], Food] | None = None
+    for food in db.scalars(select(Food).where(Food.is_active.is_(True))):
+        for name in (food.name, *(a.alias for a in food.aliases)):
+            have = {singularise(w) for w in re.findall(r"[a-z]+", name.lower())}
+            if need <= have:
+                score = (food.category == "ingredient", len(have), food.name)
+                if best is None or score < best[0]:
+                    best = (score, food)
+    return best[1] if best else None

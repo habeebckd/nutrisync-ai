@@ -18,6 +18,11 @@ from tests.conftest import API
         ("two glasses of buttermilk", 2, "glass", "buttermilk"),
         ("½ plate poha", 0.5, "plate", "poha"),
         ("idli", 1, None, "idli"),
+        ("cheera 10 gram", 10, "g", "cheera"),
+        ("cheera 10g", 10, "g", "cheera"),
+        ("roti 2", 2, None, "roti"),
+        ("100 gram white rice (normal chore)", 100, "g", "white rice"),
+        ("100 gram white rice (normal", 100, "g", "white rice normal"),
     ],
 )
 def test_parse_segment(text: str, quantity: float, unit: str | None, food: str) -> None:
@@ -60,3 +65,19 @@ def test_parse_text_includes_safety_warnings(client: TestClient, auth_headers, s
     client.put(f"{API}/profile/allergies", headers=auth_headers, json=[{"allergen_code": "peanut"}])
     body = client.post(f"{API}/logs/parse-text", headers=auth_headers, json={"text": "1 plate poha"}).json()
     assert any("peanut" in w for w in body["drafts"][0]["warnings"])
+
+
+def test_brackets_stay_with_their_food() -> None:
+    assert split_segments("rice (white, and soft)\ncheera 10 gram") == ["rice (white, and soft)", "cheera 10 gram"]
+
+
+def test_home_words_are_found(client: TestClient, auth_headers, seeded) -> None:
+    text = "100 gram white rice (normal chore)\ncheera 10 gram"
+    body = client.post(f"{API}/logs/parse-text", headers=auth_headers, json={"text": text}).json()
+    assert body["unmatched"] == []
+    assert [(d["name"], d["grams"]) for d in body["drafts"]] == [("Rice, cooked (white)", 100), ("Amaranth leaves (cheera)", 10)]
+    assert any("normal chore" in w for w in body["drafts"][0]["warnings"])
+    for word in ("choru", "meen curry", "thairu", "chaya", "chapathi"):
+        assert client.post(f"{API}/logs/parse-text", headers=auth_headers, json={"text": word}).json()["drafts"], word
+    unknown = client.post(f"{API}/logs/parse-text", headers=auth_headers, json={"text": "white unicorn"}).json()
+    assert unknown["drafts"] == []
