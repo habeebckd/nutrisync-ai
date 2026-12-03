@@ -48,5 +48,5 @@ Or run each part directly — see [AGENTS.md](AGENTS.md#commands) and [docs/DEPL
 
 ## How this repo is built
 
-Built agentically with Claude Code using a Lead → Worker → Reviewer workflow: the lead writes the contracts in `docs/`, backend and frontend agents implement them on separate branches, and changes land through pull requests. GitHub Actions is not enabled yet: tests are run locally before merging, and the lead reviews selected high-risk code rather than every line. Rules for agents live in [AGENTS.md](AGENTS.md).
+Built agentically with Claude Code using a Lead → Worker → Reviewer workflow: the lead writes the contracts in `docs/`, backend and frontend agents implement them on separate branches, and changes land through pull requests. GitHub Actions runs every test suite on each pull request and publishes Docker images from `main`; the lead reviews selected high-risk code rather than every line. Rules for agents live in [AGENTS.md](AGENTS.md).
 
