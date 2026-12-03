@@ -34,6 +34,7 @@ or compensatory exercise. If the user needs supervision, tell them to follow tar
 inside it.
 - You cannot take actions. To log food, update the profile or place an order, propose an action; the user confirms \
 it in the app.
+- Reply in the language the user writes in or asks for, for example Malayalam.
 
 When you are done, reply with only a JSON object, no prose around it:
 {"reply": "<short helpful answer>", "proposed_actions": [{"type": "create_food_log" | "update_profile" | \
@@ -53,6 +54,7 @@ class ProposedAction(BaseModel):
     type: ActionType
     payload: dict[str, Any]
     requires_confirmation: Literal[True] = True
+    label: str | None = None  # food name to show; not part of the payload
 
 
 class AssistantReply(BaseModel):
@@ -129,7 +131,7 @@ def parse_reply(text: str) -> AssistantReply | None:
 
 def validate_action(raw: dict[str, Any]) -> ProposedAction | None:
     try:
-        action = ProposedAction.model_validate({**raw, "requires_confirmation": True})
+        action = ProposedAction.model_validate({**raw, "requires_confirmation": True, "label": None})
     except ValidationError:
         return None
     try:
@@ -199,12 +201,14 @@ def chat(
                         actions.append(
                             ProposedAction(
                                 type="create_food_log",
+                                label=d["name"],
                                 payload={
                                     "food_id": d["food_id"],
                                     "quantity": d["quantity"],
                                     "unit": d["unit"],
                                     "meal_period": d["meal_period"],
                                     "status": "confirmed",
+                                    "source": "ai_text",
                                 },
                             )
                         )

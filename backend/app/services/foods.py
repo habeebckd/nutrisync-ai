@@ -143,3 +143,40 @@ def find_by_words(db: Session, text: str) -> Food | None:
                 if best is None or score < best[0]:
                     best = (score, food)
     return best[1] if best else None
+
+
+def _edit_distance(a: str, b: str) -> int:
+    row = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        new = [i]
+        for j, cb in enumerate(b, 1):
+            new.append(min(row[j] + 1, new[-1] + 1, row[j - 1] + (ca != cb)))
+        row = new
+    return row[-1]
+
+
+def _spelling_cost(word: str, options: set[str]) -> int | None:
+    """0 when exact; small edits allowed for longer words with the same first letter."""
+    if word in options:
+        return 0
+    allowed = 0 if len(word) < 4 else 1 if len(word) < 6 else 2
+    costs = [c for o in options if o[0] == word[0] and len(o) >= 4 and (c := _edit_distance(word, o)) <= allowed]
+    return min(costs) if costs else None
+
+
+def find_by_spelling(db: Session, text: str) -> Food | None:
+    """'chikken fry' finds 'Chicken fry'. For drafts only: the person must check the result."""
+    words = [singularise(w) for w in re.findall(r"[a-z]+", text.lower())]
+    if not words:
+        return None
+    best: tuple[tuple[int, bool, int, str], Food] | None = None
+    for food in db.scalars(select(Food).where(Food.is_active.is_(True))):
+        for name in (food.name, *(a.alias for a in food.aliases)):
+            have = {singularise(w) for w in re.findall(r"[a-z]+", name.lower())}
+            costs = [_spelling_cost(w, have) for w in words]
+            if None in costs:
+                continue
+            score = (sum(c for c in costs if c), food.category == "ingredient", len(have), food.name)
+            if best is None or score < best[0]:
+                best = (score, food)
+    return best[1] if best else None

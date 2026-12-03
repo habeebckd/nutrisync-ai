@@ -114,7 +114,7 @@ def test_model_actions_are_validated(client: TestClient, auth_headers) -> None:
     _use(client, ScriptedLLM([_text(json.dumps(reply))]))
     body = client.post(f"{API}/assistant/chat", headers=auth_headers, json={"message": "x"}).json()
     assert body["proposed_actions"] == [
-        {"type": "update_profile", "payload": {"goal": "maintain"}, "requires_confirmation": True}
+        {"type": "update_profile", "payload": {"goal": "maintain"}, "requires_confirmation": True, "label": None}
     ]
     assert client.get(f"{API}/profile", headers=auth_headers).json()["goal"] is None
 
@@ -229,3 +229,72 @@ def test_assistant_rate_limited(client: TestClient, auth_headers, monkeypatch) -
     codes = [client.post(f"{API}/assistant/chat", headers=auth_headers, json={"message": "hi"}).status_code
              for _ in range(3)]
     assert codes == [200, 200, 429]
+
+
+def _chat(client: TestClient, headers, message: str, conversation_id: str | None = None) -> dict[str, Any]:
+    resp = client.post(f"{API}/assistant/chat", headers=headers,
+                       json={"message": message, "conversation_id": conversation_id})
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def test_misspelled_meal_is_drafted_with_a_check_note(client: TestClient, auth_headers, seeded) -> None:
+    body = _chat(client, auth_headers, "am eate white race 100 gram and 10 gram chikken fry")
+    got = [(a["label"], a["payload"]["quantity"], a["payload"]["unit"]) for a in body["proposed_actions"]]
+    assert got == [("Rice, cooked (white)", 100, "g"), ("Chicken fry", 10, "g")]
+    assert "You typed 'chikken fry'" in body["reply"]
+    assert client.get(f"{API}/logs", headers=auth_headers).json() == []
+    for action in body["proposed_actions"]:
+        assert client.post(f"{API}/logs", headers=auth_headers, json=action["payload"]).status_code == 201
+
+
+def test_plain_food_name_is_drafted(client: TestClient, auth_headers, seeded) -> None:
+    body = _chat(client, auth_headers, "white rice")
+    assert [a["label"] for a in body["proposed_actions"]] == ["Rice, cooked (white)"]
+
+
+def test_misspelling_is_never_guessed_for_safety(client: TestClient, auth_headers, seeded) -> None:
+    body = _chat(client, auth_headers, "is chikken fry safe for me")
+    assert body["tool_calls"][0]["name"] == "check_food_safety"
+    assert "couldn't find that food" in body["reply"]
+
+
+@pytest.mark.parametrize("meal", ["breakfast", "lunch", "dinner"])
+def test_named_meal_is_used(client: TestClient, auth_headers, seeded, onboard, meal: str) -> None:
+    onboard(auth_headers)
+    assert f"for {meal}" in _chat(client, auth_headers, f"What should I eat for {meal}?")["reply"]
+    actions = _chat(client, auth_headers, f"Log 2 rotis and dal for {meal}")["proposed_actions"]
+    assert len(actions) == 2 and {a["payload"]["meal_period"] for a in actions} == {meal}
+
+
+@pytest.mark.parametrize("text", ["are you here", "hello", "hi"])
+def test_greeting_is_answered(client: TestClient, auth_headers, seeded, text: str) -> None:
+    body = _chat(client, auth_headers, text)
+    assert "I'm here" in body["reply"] and body["proposed_actions"] == []
+
+
+@pytest.mark.parametrize("text", ["ok", "thanks", "tell me a joke", "qwerty zxcvb"])
+def test_other_talk_never_becomes_food(client: TestClient, auth_headers, seeded, text: str) -> None:
+    assert _chat(client, auth_headers, text)["proposed_actions"] == []
+
+
+def test_calorie_question_gives_the_food_not_the_day(client: TestClient, auth_headers, seeded) -> None:
+    body = _chat(client, auth_headers, "how many calories in samosa?")
+    assert "Samosa (310 kcal" in body["reply"]
+
+
+def test_malayalam_repeats_the_last_question_and_stays_on(client: TestClient, auth_headers, seeded, onboard) -> None:
+    onboard(auth_headers)
+    first = _chat(client, auth_headers, "What should I eat for dinner?")
+    cid = first["conversation_id"]
+    second = _chat(client, auth_headers, "can you tell in malayalam", cid)
+    assert second["tool_calls"][0]["name"] == "get_recommendations" and "അത്താഴത്തിന്" in second["reply"]
+    assert "ബാക്കി" in _chat(client, auth_headers, "how much is left today", cid)["reply"]
+    assert "left" in _chat(client, auth_headers, "in english please", cid)["reply"]
+
+
+def test_malayalam_food_message(client: TestClient, auth_headers, seeded) -> None:
+    body = _chat(client, auth_headers, "ഞാൻ 100 ഗ്രാം ചോറും 10 ഗ്രാം ചീരയും കഴിച്ചു")
+    got = [(a["label"], a["payload"]["quantity"]) for a in body["proposed_actions"]]
+    assert got == [("Rice, cooked (white)", 100), ("Amaranth leaves (cheera)", 10)]
+    assert "കണ്ടെത്തിയത്" in body["reply"]

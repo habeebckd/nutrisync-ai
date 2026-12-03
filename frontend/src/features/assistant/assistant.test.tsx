@@ -28,7 +28,7 @@ describe('AssistantPage', () => {
     const { user } = renderRoute(<AssistantPage />, { path: '/app/ai' });
     await user.type(screen.getByLabelText('Message'), 'Log 2 rotis{Enter}');
     expect(await screen.findByText(/about 420 kcal/)).toBeInTheDocument();
-    expect(screen.getByText('Drafted a food log')).toBeInTheDocument();
+    expect(screen.getByText('Looked up your food')).toBeInTheDocument();
     expect(logBody).toBeUndefined();
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(logBody).toMatchObject({ food_id: 'f-roti', quantity: 2, unit: 'piece', status: 'confirmed' }));

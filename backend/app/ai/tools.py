@@ -52,6 +52,7 @@ class SafetyInput(BaseModel):
 
 class DraftInput(BaseModel):
     text: str = Field(min_length=1, max_length=500)
+    meal_period: MealPeriod | None = None
 
 
 @dataclass(frozen=True)
@@ -157,7 +158,7 @@ def _draft(db: Session, user: User, data: DraftInput) -> dict[str, Any]:
                 "name": d.name,
                 "quantity": d.quantity,
                 "unit": d.unit,
-                "meal_period": d.meal_period,
+                "meal_period": data.meal_period or d.meal_period,
                 "kcal": d.nutrients.kcal,
                 "warnings": d.warnings,
             }
