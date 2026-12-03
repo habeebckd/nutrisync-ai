@@ -78,6 +78,7 @@ class Settings(BaseSettings):
 
     swiggy_enabled: bool = False
     open_food_facts_enabled: bool = True
+    food_images_enabled: bool = True
     account_purge_days: int = 30
     consent_version: str = "2026-12-01"
 

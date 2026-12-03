@@ -14,7 +14,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.core.errors import NotFound, ValidationFailed
 from app.models.recipe import GroceryItem, GroceryList, PantryItem
 from app.schemas.common import DietType
-from app.schemas.food import FoodLogOut
+from app.schemas.food import FoodImageOut, FoodLogOut
 from app.schemas.kitchen import (
     FromRecipeIn,
     GroceryItemOut,
@@ -30,7 +30,7 @@ from app.schemas.kitchen import (
     RecipeLogIn,
     RecipeSummary,
 )
-from app.services import meal_plans, recipes
+from app.services import food_images, meal_plans, recipes
 from app.services.foods import get_food, lookup_by_name
 from app.services.ledger import logs as log_service
 
@@ -60,6 +60,14 @@ def get_recipe(
     servings: Annotated[float | None, Query(gt=0, le=100)] = None,
 ) -> RecipeDetail:
     return recipes.recipe_detail(db, user, recipe_id, servings)
+
+
+@recipes_router.get("/{recipe_id}/image", response_model=FoodImageOut)
+def recipe_image(recipe_id: uuid.UUID, user: CurrentUser, db: DbSession) -> FoodImageOut:
+    recipe = recipes.get_recipe(db, user, recipe_id)
+    title, personal = recipe.title, recipe.owner_user_id is not None
+    db.close()  # do not hold a database connection while searching
+    return FoodImageOut(image=None, retry=False) if personal else food_images.find(title)
 
 
 @recipes_router.post("/{recipe_id}/log", response_model=FoodLogOut, status_code=status.HTTP_201_CREATED)

@@ -67,6 +67,7 @@ When `restricted` is true, `energy_kcal` is maintenance (no deficit) and `restri
 | Method | Path | Notes |
 |--------|------|-------|
 | GET | `/foods?q=&diet_type=&category=&page=` | Searches name + aliases. `FoodSummary[]` paginated |
+| GET | `/foods/{id}/image`, `/recipes/{id}/image` | Live photo link: `{image: {url, source_url, author, licence} or null, retry, similar}` |
 | GET | `/foods/barcode/{code}` | Packaged food from Open Food Facts: `{barcode, name, brand, per_100, confidence, data_source, attribution, safety}` |
 | GET | `/foods/{id}` | `FoodDetail` (servings, aliases, allergens, ingredients, nutrients per 100 g, source, confidence) |
 | GET | `/foods/{id}/safety` | Safety evaluation for current user: `SafetyResult` |
@@ -89,7 +90,7 @@ When `restricted` is true, `energy_kcal` is maintenance (no deficit) and `restri
 | GET | `/ledger/today` | `DailyLedger` |
 | GET | `/ledger?date=` | `DailyLedger` |
 
-`DailyLedger` = `{local_date, timezone, target: NutritionTarget, consumed: Nutrients, remaining: Nutrients, percent: Nutrients, water_ml, current_meal_period, remaining_meal_periods: string[], uncertainty: {estimated_share: 0..1, unknown_items: int}, guidance: string[], logs_count}`.
+`DailyLedger` = `{local_date, timezone, target: NutritionTarget, consumed: Nutrients, remaining: Nutrients, percent: Nutrients, water_ml, current_meal_period, remaining_meal_periods: string[], missed_meal_periods: string[], uncertainty: {estimated_share: 0..1, unknown_items: int}, guidance: string[], logs_count}`.
 `remaining` floors at 0; over-target produces neutral guidance only.
 
 ## Recommendations

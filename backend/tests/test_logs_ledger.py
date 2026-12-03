@@ -181,3 +181,27 @@ def test_water_and_body_metrics(client: TestClient, register, onboard) -> None:
     assert m.status_code == 201
     assert client.get(f"{API}/metrics/body", headers=user).json()[0]["weight_kg"] == 59.5
     assert client.get(f"{API}/metrics/body", headers=other).json() == []
+
+
+def test_missed_main_meals_are_listed_after_their_time(client: TestClient, auth_headers, seeded, db: Session) -> None:
+    from zoneinfo import ZoneInfo
+
+    from app.models.user import User
+    from app.services.ledger.daily import build_ledger
+    from app.services.profile import ensure_profile
+
+    user_id = client.get(f"{API}/auth/me", headers=auth_headers).json()["id"]
+    user = next(u for u in db.query(User).all() if str(u.id) == user_id)
+    zone = ZoneInfo(ensure_profile(db, user).timezone or "Asia/Kolkata")
+    today = datetime.now(zone)
+
+    def missed(hour: int) -> list[str]:
+        return build_ledger(db, user, now=today.replace(hour=hour, minute=0)).missed_meal_periods
+
+    assert missed(6) == []
+    assert missed(17) == ["breakfast", "lunch"]
+    _log(client, auth_headers, food_id=food_id(client, auth_headers, "roti"), quantity=1, unit="piece", meal_period="breakfast")
+    db.expire_all()
+    assert missed(17) == ["lunch"]
+    yesterday = today.date() - timedelta(days=1)
+    assert build_ledger(db, user, local_date=yesterday).missed_meal_periods == []

@@ -13,7 +13,7 @@ from app.schemas.common import Nutrients
 from app.schemas.food import DailyLedger, Uncertainty
 from app.schemas.targets import NutritionTargetOut
 from app.services.ledger.logs import localise, logs_for_date, windows_for
-from app.services.ledger.meal_periods import MEAL_ORDER, detect_meal_period, window_has_ended
+from app.services.ledger.meal_periods import MAIN_MEALS, MEAL_ORDER, detect_meal_period, window_has_ended
 from app.services.nutrition.conversion import NUTRIENT_KEYS, sum_nutrients
 from app.services.nutrition.supervision import SUPERVISION_NOTICE
 from app.services.nutrition.targets import current_target
@@ -73,6 +73,7 @@ def build_ledger(db: Session, user: User, local_date: date | None = None, now: d
     windows = windows_for(db, user.id)
     current_period: str | None = None
     remaining_periods: list[str] = []
+    missed_periods: list[str] = []
     if local_date == today:
         current_period = detect_meal_period(local_now.time(), windows)
         logged = {log.meal_period for log in logs}
@@ -84,6 +85,12 @@ def build_ledger(db: Session, user: User, local_date: date | None = None, now: d
                 w.meal_period not in logged and not window_has_ended(local_now.time(), w)
             ):
                 remaining_periods.append(w.meal_period)
+            if (
+                w.meal_period in MAIN_MEALS
+                and w.meal_period not in logged
+                and window_has_ended(local_now.time(), w)
+            ):
+                missed_periods.append(w.meal_period)
 
     guidance: list[str] = []
     if supervision_for(db, user.id).requires_supervision or (target is not None and target.restricted):
@@ -108,6 +115,7 @@ def build_ledger(db: Session, user: User, local_date: date | None = None, now: d
         water_ml=water_total(db, user.id, local_date),
         current_meal_period=current_period,
         remaining_meal_periods=remaining_periods,
+        missed_meal_periods=missed_periods,
         uncertainty=Uncertainty(estimated_share=share, unknown_items=unknown_items),
         guidance=guidance,
         logs_count=len(logs),

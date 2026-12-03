@@ -9,9 +9,10 @@ from app.api.deps import CurrentUser, DbSession
 from app.api.pagination import PageParams, page_params
 from app.schemas.common import DietType, Nutrients, Page
 from app.schemas.barcode import BarcodeProduct
-from app.schemas.food import FoodDetail, FoodSummary
+from app.schemas.food import FoodDetail, FoodImageOut, FoodSummary
 from app.schemas.safety import SafetyResultOut
 from app.services import barcode as barcode_service
+from app.services import food_images
 from app.services import foods as food_service
 from app.services.safety import engine as safety
 
@@ -55,6 +56,14 @@ def barcode_lookup(code: str, user: CurrentUser, db: DbSession) -> BarcodeProduc
 @router.get("/{food_id}", response_model=FoodDetail)
 def get_food(food_id: uuid.UUID, _: CurrentUser, db: DbSession) -> FoodDetail:
     return food_service.to_detail(food_service.get_food(db, food_id))
+
+
+@router.get("/{food_id}/image", response_model=FoodImageOut)
+def food_image(food_id: uuid.UUID, _: CurrentUser, db: DbSession) -> FoodImageOut:
+    food = food_service.get_food(db, food_id)
+    name, category = food.name, food.category
+    db.close()  # do not hold a database connection while searching
+    return food_images.find(name, category)
 
 
 @router.get("/{food_id}/safety", response_model=SafetyResultOut)

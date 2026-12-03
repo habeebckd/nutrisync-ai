@@ -119,6 +119,19 @@ class Uncertainty(ResponseSchema):
     unknown_items: int
 
 
+class FoodImage(ResponseSchema):
+    url: str
+    source_url: str
+    author: str
+    licence: str
+
+
+class FoodImageOut(ResponseSchema):
+    image: FoodImage | None
+    retry: bool
+    similar: bool = False  # the photo shows a similar food, not this one
+
+
 class DailyLedger(ResponseSchema):
     local_date: date
     timezone: str
@@ -129,6 +142,7 @@ class DailyLedger(ResponseSchema):
     water_ml: float
     current_meal_period: str | None
     remaining_meal_periods: list[str]
+    missed_meal_periods: list[str]
     uncertainty: Uncertainty
     guidance: list[str]
     logs_count: int

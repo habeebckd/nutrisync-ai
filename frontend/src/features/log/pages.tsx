@@ -98,6 +98,7 @@ interface TextLogState {
   text?: string;
   parsed?: ParseTextResponse;
   source?: LogInputSource;
+  period?: MealPeriod;
 }
 
 /** Receipt lines start unticked: buying food is not eating it. */
@@ -111,7 +112,7 @@ export function TextLogPage() {
   const given = location.state as TextLogState | null;
   const [text, setText] = useState<string>(given?.text ?? '');
   const [source, setSource] = useState<LogInputSource>(given?.source ?? 'ai_text');
-  const [period, setPeriod] = useState<MealPeriod | ''>('');
+  const [period, setPeriod] = useState<MealPeriod | ''>(given?.period ?? '');
   const [drafts, setDrafts] = useState<EditableDraft[] | null>(() => (given?.parsed ? toEditable(given.parsed, given.source) : null));
   const [unmatched, setUnmatched] = useState<string[]>(given?.parsed?.unmatched ?? []);
 

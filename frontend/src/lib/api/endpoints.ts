@@ -20,6 +20,7 @@ import type {
   DueReminders,
   FeatureFlag,
   FoodDetail,
+  FoodImageResult,
   FoodLog,
   FoodSummary,
   GroceryList,
@@ -134,6 +135,7 @@ export interface FoodSearchParams {
 }
 
 export const foodsApi = {
+  image: (kind: 'foods' | 'recipes', id: string) => api<FoodImageResult>(`/${kind}/${encodeURIComponent(id)}/image`),
   search: (params: FoodSearchParams) => api<Paginated<FoodSummary>>('/foods', { query: { ...params } }),
   get: (id: string) => api<FoodDetail>(`/foods/${encodeURIComponent(id)}`),
   barcode: (code: string) => api<BarcodeProduct>(`/foods/barcode/${encodeURIComponent(code)}`),
