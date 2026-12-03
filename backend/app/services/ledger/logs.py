@@ -27,6 +27,7 @@ from app.services.nutrition.conversion import (
     to_grams,
 )
 from app.services.profile import ensure_profile, get_meal_schedule, user_zone
+from app.services.nutrition import health_alerts
 from app.services.safety.engine import SafetyItem, allergy_conflicts, build_context, item_from_food
 
 CUSTOM_SOURCE = "user_entered"
@@ -50,6 +51,7 @@ def food_snapshot(food: Food) -> dict[str, Any]:
         "data_source": food.data_source,
         "confidence": food.confidence,
         "per_100g": per_100g(food),
+        "health": {"sodium_mg": food.sodium_mg_100g, "sugar_g": food.sugar_100g, "category": food.category},
         "servings": [{"unit": o.unit, "label": o.label, "grams": o.grams} for o in serving_options(food)],
         "snapshot_at": datetime.now(UTC).isoformat(),
     }
@@ -115,6 +117,8 @@ def create_log(
             "custom_nutrients": data.custom_nutrients.model_dump(),
             **(extra or {}),
         }
+    if data.place:
+        snapshot["place"] = data.place
     log = FoodLog(
         user_id=user.id,
         food_id=data.food_id,
@@ -166,7 +170,8 @@ def _refresh_snapshot_from_catalogue(db: Session, log: FoodLog) -> None:
         return
     food = db.get(Food, log.food_id)
     if food is not None and food.is_active:
-        log.nutrition_snapshot = food_snapshot(food)
+        place = (log.nutrition_snapshot or {}).get("place")
+        log.nutrition_snapshot = {**food_snapshot(food), **({"place": place} if place else {})}
 
 
 def confirm_log(db: Session, log: FoodLog) -> FoodLog:
@@ -254,6 +259,15 @@ def to_out(log: FoodLog) -> FoodLogOut:
         nutrients=Nutrients(**{k: getattr(log, k) for k in NUTRIENT_KEYS}),
         confidence=log.confidence,  # type: ignore[arg-type]
         data_source=snap.get("data_source"),
+        place=snap.get("place"),
         created_at=log.created_at,
         updated_at=log.updated_at,
     )
+
+
+def to_out_logged(db: Session, log: FoodLog) -> FoodLogOut:
+    """For food that was just logged: adds health alerts."""
+    out = to_out(log)
+    if log.status == "confirmed" and health_alerts.allowed_for(db, log.user_id):
+        out.health_alerts = health_alerts.for_log(log)
+    return out

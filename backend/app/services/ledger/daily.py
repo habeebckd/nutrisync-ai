@@ -14,6 +14,7 @@ from app.schemas.food import DailyLedger, Uncertainty
 from app.schemas.targets import NutritionTargetOut
 from app.services.ledger.logs import localise, logs_for_date, windows_for
 from app.services.ledger.meal_periods import MAIN_MEALS, MEAL_ORDER, detect_meal_period, window_has_ended
+from app.services.nutrition import health_alerts
 from app.services.nutrition.conversion import NUTRIENT_KEYS, sum_nutrients
 from app.services.nutrition.supervision import SUPERVISION_NOTICE
 from app.services.nutrition.targets import current_target
@@ -118,5 +119,8 @@ def build_ledger(db: Session, user: User, local_date: date | None = None, now: d
         missed_meal_periods=missed_periods,
         uncertainty=Uncertainty(estimated_share=share, unknown_items=unknown_items),
         guidance=guidance,
+        health_alerts=health_alerts.for_day(logs, target.energy_kcal if target else None)
+        if health_alerts.allowed_for(db, user.id)
+        else [],
         logs_count=len(logs),
     )

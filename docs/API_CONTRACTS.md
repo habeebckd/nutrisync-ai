@@ -90,7 +90,7 @@ When `restricted` is true, `energy_kcal` is maintenance (no deficit) and `restri
 | GET | `/ledger/today` | `DailyLedger` |
 | GET | `/ledger?date=` | `DailyLedger` |
 
-`DailyLedger` = `{local_date, timezone, target: NutritionTarget, consumed: Nutrients, remaining: Nutrients, percent: Nutrients, water_ml, current_meal_period, remaining_meal_periods: string[], missed_meal_periods: string[], uncertainty: {estimated_share: 0..1, unknown_items: int}, guidance: string[], logs_count}`.
+`DailyLedger` = `{local_date, timezone, target: NutritionTarget, consumed: Nutrients, remaining: Nutrients, percent: Nutrients, water_ml, current_meal_period, remaining_meal_periods: string[], missed_meal_periods: string[], uncertainty: {estimated_share: 0..1, unknown_items: int}, guidance: string[], health_alerts: [{kind, issue, risk, tip}], logs_count}`.
 `remaining` floors at 0; over-target produces neutral guidance only.
 
 ## Recommendations

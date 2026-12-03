@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { EmptyState, ErrorState, ListSkeleton } from '@/components/feedback/states';
 import { EnergyRing, MacroBar, MACROS } from '@/components/nutrition';
+import { HEALTH_NOTE, HealthAlertList } from '@/features/log/HealthAlertDialog';
 import { RecommendationCard } from '@/components/RecommendationCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ import { useAuthStore } from '@/stores/auth';
 import { toast } from '@/stores/ui';
 import type { DailyLedger, MealPeriod, RecommendationMode } from '@/types/api';
 
+import { AddFoodCard } from './AddFoodCard';
 import { MissedMealCard } from './MissedMealCard';
 
 type Mode = 'all' | RecommendationMode;
@@ -253,6 +255,18 @@ export default function DashboardPage() {
             </Alert>
           )}
           <MissedMealCard ledger={ledger.data} />
+          <AddFoodCard />
+          {(ledger.data.health_alerts ?? []).length > 0 && (
+            <Card role="region" aria-labelledby="health-title" className="border-warning">
+              <CardHeader>
+                <CardTitle id="health-title">Health alert for today</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <HealthAlertList alerts={ledger.data.health_alerts ?? []} />
+                <p className="text-xs text-muted-foreground">{HEALTH_NOTE}</p>
+              </CardContent>
+            </Card>
+          )}
           <LedgerCard ledger={ledger.data} />
           <RemainingCard ledger={ledger.data} />
           <NextMealCard period={ledger.data.current_meal_period ?? null} />

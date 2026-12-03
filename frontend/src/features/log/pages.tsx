@@ -16,7 +16,7 @@ import { foodsApi, logsApi } from '@/lib/api/endpoints';
 import { invalidateAfterFoodLog, qk } from '@/lib/api/queryKeys';
 import { label } from '@/lib/utils';
 import { toast } from '@/stores/ui';
-import { type CreateFoodLogRequest, type FoodLogDraft, type LogInputSource, MEAL_PERIODS, type MealPeriod, type ParseTextResponse } from '@/types/api';
+import { type CreateFoodLogRequest, type FoodLogDraft, type FoodPlace, type LogInputSource, MEAL_PERIODS, type MealPeriod, type ParseTextResponse } from '@/types/api';
 import { LogFoodForm } from './LogFoodForm';
 import { LogNav } from './LogNav';
 import { VoiceButton } from './VoiceButton';
@@ -99,6 +99,7 @@ interface TextLogState {
   parsed?: ParseTextResponse;
   source?: LogInputSource;
   period?: MealPeriod;
+  place?: FoodPlace;
 }
 
 /** Receipt lines start unticked: buying food is not eating it. */
@@ -113,6 +114,7 @@ export function TextLogPage() {
   const [text, setText] = useState<string>(given?.text ?? '');
   const [source, setSource] = useState<LogInputSource>(given?.source ?? 'ai_text');
   const [period, setPeriod] = useState<MealPeriod | ''>(given?.period ?? '');
+  const [place, setPlace] = useState<FoodPlace | ''>(given?.place ?? '');
   const [drafts, setDrafts] = useState<EditableDraft[] | null>(() => (given?.parsed ? toEditable(given.parsed, given.source) : null));
   const [unmatched, setUnmatched] = useState<string[]>(given?.parsed?.unmatched ?? []);
 
@@ -138,6 +140,7 @@ export function TextLogPage() {
           meal_period: period || d.meal_period || undefined,
           status: 'confirmed',
           source,
+          place: place || undefined,
         };
         try {
           await logsApi.create(body);
@@ -164,6 +167,17 @@ export function TextLogPage() {
 
   const update = (key: string, patch: Partial<EditableDraft>) =>
     setDrafts((ds) => ds?.map((d) => (d.key === key ? { ...d, ...patch } : d)) ?? null);
+  /** Home and shop dishes we do not know can still be recorded, with or without calories. */
+  const addUnknown = (name: string) => {
+    setUnmatched((all) => all.filter((x) => x !== name));
+    setDrafts((ds) => [
+      ...(ds ?? []),
+      {
+        key: `own-${name}`, include: true, food_id: null, name: name.slice(0, 200), quantity: 1, unit: 'plate',
+        nutrients: null, confidence: 'unknown', meal_period: period || null, warnings: [],
+      } as EditableDraft,
+    ]);
+  };
   const chosen = drafts?.filter((d) => d.include && d.quantity > 0) ?? [];
 
   return (
@@ -199,6 +213,12 @@ export function TextLogPage() {
                   {label(p)}
                 </option>
               ))}
+            </Select>
+            <Select aria-label="Where was it from?" className="w-auto" value={place} onChange={(e) => setPlace(e.target.value as FoodPlace | '')}>
+              <option value="">Where from? (optional)</option>
+              <option value="home">Home food</option>
+              <option value="shop">Bought from a shop</option>
+              <option value="restaurant">Restaurant</option>
             </Select>
             <Button onClick={() => parse.mutate(text.trim())} disabled={text.trim().length < 2} loading={parse.isPending}>
               Find foods
@@ -251,6 +271,25 @@ export function TextLogPage() {
                     value={d.unit}
                     onChange={(e) => update(d.key, { unit: e.target.value })}
                   />
+                  {!d.food_id && (
+                    <Input
+                      type="number"
+                      min="0"
+                      max="10000"
+                      aria-label={`Total calories for ${d.name} (optional)`}
+                      placeholder="kcal, if known"
+                      className="h-9 w-36"
+                      value={d.nutrients?.kcal ?? ''}
+                      onChange={(e) =>
+                        update(d.key, {
+                          nutrients: {
+                            ...(d.nutrients ?? { protein_g: null, carbs_g: null, fat_g: null, fibre_g: null }),
+                            kcal: e.target.value === '' ? null : Math.min(10000, Math.max(0, Number(e.target.value))),
+                          },
+                        })
+                      }
+                    />
+                  )}
                   {d.nutrients && <NutrientLine n={d.nutrients} className="text-xs" />}
                 </div>
                 {d.warnings && d.warnings.length > 0 && (
@@ -265,7 +304,14 @@ export function TextLogPage() {
           </ul>
           {unmatched.length > 0 && (
             <Alert variant="info" title="Not recognised">
-              {unmatched.join(', ')} — you can add these from search.
+              <p>We do not have these in our food list. Add them anyway, or look for another name in search.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {unmatched.map((u) => (
+                  <Button key={u} size="sm" variant="outline" onClick={() => addUnknown(u)}>
+                    <Plus /> Add {u}
+                  </Button>
+                ))}
+              </div>
             </Alert>
           )}
           <Button className="w-full sm:w-auto" disabled={chosen.length === 0} loading={confirm.isPending} onClick={() => confirm.mutate(chosen)}>

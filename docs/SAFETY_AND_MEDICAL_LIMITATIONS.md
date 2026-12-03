@@ -22,6 +22,10 @@ Runs independently of the LLM, before ranking, on every recommendation, food det
 - Each rule has `source`, `verified_at`, `version`. No rules are approved in the seed data.
 - The UI states: "Medication interaction checks are limited and not comprehensive."
 
+## Health alerts
+
+`services/nutrition/health_alerts.py` warns after logging, and on Home, when a portion or the day is high in salt, sugar, fat or energy. Limits: UK front-of-pack "high" levels per portion; WHO daily salt (2000 mg sodium) and sugar (50 g). Not shown to people under 18, pregnant or breastfeeding, or with a history of disordered eating. Unknown values are not judged. Custom food and recipes have no salt or sugar data. The wording and limits need clinical review before production.
+
 ## Language rules
 
 - No diagnosis, prescription, medication changes, or disease-specific diets.

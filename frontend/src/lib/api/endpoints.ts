@@ -1,3 +1,4 @@
+import { noteHealth } from '@/stores/healthAlert';
 import { withAllergyConfirm } from '@/stores/allergyConfirm';
 import { api } from './client';
 import type {
@@ -71,6 +72,12 @@ export function asList<T>(data: T[] | Paginated<T> | null | undefined): T[] {
 /** The API nests a log's nutrients; the UI reads them flat. */
 type WireFoodLog = FoodLog & { nutrients?: Nutrients };
 const toLog = (l: WireFoodLog): FoodLog => (l.nutrients ? { ...l, ...l.nutrients } : l);
+/** For food that was just logged: also shows its health alert. */
+const toNewLog = (l: WireFoodLog): FoodLog => {
+  const log = toLog(l);
+  noteHealth(log);
+  return log;
+};
 
 /** The API calls an order line's price `unit_price_inr`. */
 type WireOrder = Omit<Order, 'items'> & { items: (Order['items'][number] & { unit_price_inr?: number | null })[] };
@@ -149,7 +156,7 @@ export const logsApi = {
   create: (body: CreateFoodLogRequest, { acknowledged = false } = {}) =>
     withAllergyConfirm((ack) =>
       api<WireFoodLog>('/logs', { method: 'POST', body, query: ackQuery(ack || acknowledged) }),
-    ).then(toLog),
+    ).then(toNewLog),
   update: (id: string, body: UpdateFoodLogRequest) =>
     withAllergyConfirm((ack) =>
       api<WireFoodLog>(`/logs/${encodeURIComponent(id)}`, { method: 'PATCH', body, query: ackQuery(ack) }),
@@ -158,11 +165,14 @@ export const logsApi = {
   confirm: (id: string) =>
     withAllergyConfirm((ack) =>
       api<WireFoodLog>(`/logs/${encodeURIComponent(id)}/confirm`, { method: 'POST', query: ackQuery(ack) }),
-    ).then(toLog),
+    ).then(toNewLog),
   repeat: (source_date: string, meal_period: MealPeriod) =>
     withAllergyConfirm((ack) =>
       api<FoodLog[]>('/logs/repeat', { method: 'POST', body: { source_date, meal_period }, query: ackQuery(ack) }),
-    ),
+    ).then((logs) => {
+      logs?.forEach(noteHealth);
+      return logs;
+    }),
   imageStatus: () => api<{ available: boolean }>('/logs/parse-image'),
   parseImage: (body: ParseImageRequest) => api<ParseTextResponse>('/logs/parse-image', { method: 'POST', body }),
   parseText: (text: string) => api<ParseTextResponse>('/logs/parse-text', { method: 'POST', body: { text } }),
@@ -217,7 +227,7 @@ export const recipesApi = {
   log: (id: string) =>
     withAllergyConfirm((ack) =>
       api<WireFoodLog>(`/recipes/${encodeURIComponent(id)}/log`, { method: 'POST', body: { servings: 1 }, query: ackQuery(ack) }),
-    ).then(toLog),
+    ).then(toNewLog),
 };
 
 export const pantryApi = {

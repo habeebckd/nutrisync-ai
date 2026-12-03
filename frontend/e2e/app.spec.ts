@@ -167,3 +167,23 @@ test('a missed breakfast is asked about and logged as breakfast', async ({ page,
   const logs = (await (await request.get(`${API}/logs`, { headers })).json()) as { meal_period: string }[];
   expect(logs.map((l) => l.meal_period)).toEqual(['breakfast']);
 });
+
+test('shop food is logged by hand and an unhealthy portion shows an alert', async ({ page, request }) => {
+  const { email, headers } = await createPerson(request);
+  await signIn(page, email);
+  await page.getByRole('link', { name: 'Bought from a shop' }).click();
+  await expect(page.getByLabel('Where was it from?')).toHaveValue('shop');
+  await page.getByLabel('What did you eat?').fill('2 samosa, zzmystery snack');
+  await page.getByRole('button', { name: 'Find foods' }).click();
+  await page.getByRole('button', { name: 'Add zzmystery snack' }).click();
+  await page.getByRole('button', { name: /Confirm and log 2 item/ }).click();
+  const alert = page.getByRole('alertdialog');
+  await expect(alert).toContainText('High in fat');
+  await expect(alert).toContainText('Risk:');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/alert.png` });
+  await page.getByRole('button', { name: 'OK, got it' }).click();
+  await expect(alert).toBeHidden();
+  const logs = (await (await request.get(`${API}/logs`, { headers })).json()) as { place: string }[];
+  expect(logs.map((l) => l.place)).toEqual(['shop', 'shop']);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/home.png` });
+});

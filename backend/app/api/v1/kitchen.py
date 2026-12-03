@@ -79,7 +79,7 @@ def log_recipe(
     log_service.require_allergy_ack(db, user, [item], acknowledge_allergens)
     log = recipes.log_servings(db, user, recipe, body)
     db.commit()
-    return log_service.to_out(log)
+    return log_service.to_out_logged(db, log)
 
 
 # ------------------------------------------------------------------ pantry
