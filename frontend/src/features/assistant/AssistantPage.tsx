@@ -27,10 +27,20 @@ const actionTitle: Record<ProposedAction['type'], string> = {
   place_order: 'Review this order',
 };
 
+/** Plain words for what the assistant looked up; unknown tools keep the server's text. */
+const toolTitle: Record<string, string> = {
+  get_recommendations: 'Checked meals that suit you',
+  get_daily_ledger: "Checked today's totals",
+  draft_food_log: 'Looked up your food',
+  check_food_safety: 'Checked your allergies and diet',
+  search_foods: 'Searched foods',
+  get_profile_summary: 'Checked your profile',
+};
+
 function describeAction(a: ProposedAction): string {
   const p = a.payload as Record<string, unknown>;
   if (a.type === 'create_food_log') {
-    const name = (p.custom_name ?? p.name ?? p.food_name ?? 'food') as string;
+    const name = (a.label ?? p.custom_name ?? p.name ?? p.food_name ?? 'food') as string;
     return `${p.quantity ?? 1} ${p.unit ?? ''} ${name}`.replace(/\s+/g, ' ').trim();
   }
   if (a.type === 'update_profile') return Object.keys(p).join(', ');
@@ -151,7 +161,7 @@ export default function AssistantPage() {
                 <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
                   {m.toolCalls.map((t, i) => (
                     <li key={i} className="flex items-center gap-1">
-                      <Wrench className="size-3" aria-hidden /> {t.summary}
+                      <Wrench className="size-3" aria-hidden /> {t.summary.endsWith(' failed') ? 'That check did not work' : (toolTitle[t.name] ?? t.summary)}
                     </li>
                   ))}
                 </ul>

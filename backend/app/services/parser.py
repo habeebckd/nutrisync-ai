@@ -50,7 +50,7 @@ SPLIT_PATTERN = re.compile(r"\s*(?:,|;|\+|\n|&|\band\b|\bwith\b|\bplus\b)\s*", r
 NUMBER_PATTERN = re.compile(r"^(\d+(?:\.\d+)?|\d+/\d+)$")
 BRACKETS = re.compile(r"\(([^()]*)\)")
 GLUED_UNIT = re.compile(r"^(\d+(?:\.\d+)?)(g|gm|gms|ml)$", re.IGNORECASE)
-LEADING_PHRASES = re.compile(r"^(?:i\s+(?:had|ate|drank)|had|ate|drank|for\s+\w+\s+i\s+had)\s+", re.IGNORECASE)
+LEADING_PHRASES = re.compile(r"^(?:(?:i\s+|am\s+|i\s+am\s+)?(?:had|ate|eate|drank)|for\s+\w+\s+i\s+had)\s+", re.IGNORECASE)
 
 
 @dataclass(frozen=True)

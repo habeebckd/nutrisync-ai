@@ -8,10 +8,10 @@ The `anthropic` SDK is imported lazily so tests and mock mode never need it.
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from app.ai import mock
 from app.core.config import get_settings
 from app.core.errors import ProviderUnavailable
 
@@ -80,121 +80,39 @@ def estimate_cost_usd(model: str, usage: Usage) -> float:
 
 # ------------------------------------------------------------------ mock
 
-_UNTRUSTED = re.compile(r"<untrusted[^>]*>(.*?)</untrusted>", re.DOTALL)
-
-
-def _tool_payload(block: dict[str, Any]) -> Any:
-    content = block.get("content")
-    text = content if isinstance(content, str) else "".join(c.get("text", "") for c in content or [])
-    m = _UNTRUSTED.search(text)
-    try:
-        return json.loads(m.group(1) if m else text)
-    except (json.JSONDecodeError, TypeError):
-        return {}
-
 
 class MockLLM:
-    """Deterministic keyword-driven stand-in for an LLM (dev and tests)."""
+    """Deterministic rule-based stand-in for an LLM (dev and tests)."""
 
     name = "mock"
     model = "mock-deterministic-v1"
 
-    ROUTES: tuple[tuple[tuple[str, ...], str], ...] = (
-        (("i ate", "i had", "log ", "drank", "just had", "i've had"), "draft_food_log"),
-        (("safe", "allerg", "can i eat"), "check_food_safety"),
-        (("suggest", "recommend", "what should i eat", "what to eat", "ideas"), "get_recommendations"),
-        (("remaining", "left", "how much", "today", "calories", "protein"), "get_daily_ledger"),
-        (("find", "search", "nutrition of", "how many calories in"), "search_foods"),
-        (("my profile", "my goal", "my diet"), "get_profile_summary"),
-    )
-
     def complete(self, *, system: str, messages: list[dict[str, Any]], tools: list[ToolSpec]) -> LLMResponse:
-        last = messages[-1]
-        content = last["content"]
-        results = [b for b in content if isinstance(b, dict) and b.get("type") == "tool_result"] if isinstance(
-            content, list
-        ) else []
+        content = messages[-1]["content"]
         usage = Usage(input_tokens=len(system) // 4 + 50, output_tokens=60)
-        if results:
-            names = self._tool_names(messages)
-            reply = self._compose(names, [_tool_payload(r) for r in results])
-            return LLMResponse([{"type": "text", "text": json.dumps(reply)}], "end_turn", usage)
-
-        text = content if isinstance(content, str) else " ".join(
-            b.get("text", "") for b in content if isinstance(b, dict)
+        results = (
+            [b for b in content if isinstance(b, dict) and b.get("type") == "tool_result"]
+            if isinstance(content, list)
+            else []
         )
-        lowered = f" {text.lower()} "
-        available = {t.name for t in tools}
-        for keywords, tool in self.ROUTES:
-            if tool in available and any(k in lowered for k in keywords):
-                return LLMResponse(
-                    [{"type": "tool_use", "id": "toolu_mock_1", "name": tool, "input": self._input_for(tool, text)}],
-                    "tool_use",
-                    usage,
-                )
-        reply = {
-            "reply": "I can show what's left in today's targets, suggest meals, check a food against your "
-            "allergies, or draft a food log from what you ate.",
-            "proposed_actions": [],
-        }
-        return LLMResponse([{"type": "text", "text": json.dumps(reply)}], "end_turn", usage)
+        if results:
+            reply = mock.compose(self._last_tool(messages), mock.tool_payload(results[0]), messages)
+        else:
+            step = mock.plan(messages, {t.name for t in tools})
+            if not isinstance(step, str):
+                name, tool_input = step
+                block = {"type": "tool_use", "id": "toolu_mock_1", "name": name, "input": tool_input}
+                return LLMResponse([block], "tool_use", usage)
+            reply = step
+        body = json.dumps({"reply": reply[:4000], "proposed_actions": []})
+        return LLMResponse([{"type": "text", "text": body}], "end_turn", usage)
 
     @staticmethod
-    def _tool_names(messages: list[dict[str, Any]]) -> list[str]:
+    def _last_tool(messages: list[dict[str, Any]]) -> str:
         for msg in reversed(messages):
             if msg["role"] == "assistant" and isinstance(msg["content"], list):
-                return [b["name"] for b in msg["content"] if b.get("type") == "tool_use"]
-        return []
-
-    @staticmethod
-    def _input_for(tool: str, text: str) -> dict[str, Any]:
-        if tool == "draft_food_log":
-            return {"text": re.sub(r"(?i)^.*?\b(i ate|i had|log|drank|just had|i've had)\b", "", text).strip() or text}
-        if tool in ("check_food_safety", "search_foods"):
-            words = re.sub(r"(?i)\b(is|are|safe|for|me|can|i|eat|find|search|the|nutrition|of|how|many|calories|in)\b",
-                           " ", text)
-            query = " ".join(re.sub(r"[^\w\s]", " ", words).split())
-            return {"food_name": query} if tool == "check_food_safety" else {"query": query}
-        if tool == "get_recommendations":
-            return {"limit": 3}
-        return {}
-
-    @staticmethod
-    def _compose(names: list[str], payloads: list[Any]) -> dict[str, Any]:
-        name = names[0] if names else ""
-        data = payloads[0] if payloads else {}
-        if not isinstance(data, dict):
-            data = {}
-        if "error" in data:
-            reply = f"I couldn't complete that: {data['error']}"
-        elif name == "get_daily_ledger":
-            rem = data.get("remaining") or {}
-            if rem.get("kcal") is None:
-                reply = "You don't have targets yet. Complete onboarding to see what's left today."
-            else:
-                reply = (f"You have about {rem.get('kcal', 0):.0f} kcal and {rem.get('protein_g', 0):.0f} g protein "
-                         "left in today's estimated targets.")
-        elif name == "get_recommendations":
-            items = data.get("items") or []
-            if items:
-                listed = ", ".join(f"{i['name']} (~{(i.get('kcal') or 0):.0f} kcal)" for i in items)
-                reply = f"Some options for {data.get('meal_period', 'your next meal')}: {listed}."
-            else:
-                reply = "I couldn't find a suitable option right now; consider asking a dietitian."
-        elif name == "draft_food_log":
-            drafts = data.get("drafts") or []
-            reply = (f"I drafted {len(drafts)} item(s): " + ", ".join(d["name"] for d in drafts)
-                     + ". Please confirm to log them.") if drafts else "I couldn't match those foods."
-        elif name == "check_food_safety":
-            reply = data.get("summary") or "I couldn't find that food."
-        elif name == "search_foods":
-            foods = data.get("foods") or []
-            reply = ("I found: " + ", ".join(f["name"] for f in foods) + ".") if foods else "No matching foods."
-        elif name == "get_profile_summary":
-            reply = f"Your goal is {data.get('goal') or 'not set'} and your diet is {data.get('diet_type') or 'not set'}."
-        else:
-            reply = "Done."
-        return {"reply": reply, "proposed_actions": []}
+                return next((b["name"] for b in msg["content"] if b.get("type") == "tool_use"), "")
+        return ""
 
 
 # ------------------------------------------------------------------ anthropic

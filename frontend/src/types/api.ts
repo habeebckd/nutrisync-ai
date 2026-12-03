@@ -624,6 +624,7 @@ export interface ProposedAction {
   type: ProposedActionType;
   payload: Record<string, unknown>;
   requires_confirmation: true;
+  label?: string | null;
 }
 
 export interface ChatRequest {

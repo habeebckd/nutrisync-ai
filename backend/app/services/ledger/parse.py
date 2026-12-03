@@ -10,7 +10,7 @@ from app.models.food import Food
 from app.models.user import User
 from app.schemas.common import Nutrients
 from app.schemas.food import FoodLogDraft, ParseTextOut
-from app.services.foods import find_by_words, lookup_by_name, per_100g, search_foods, serving_options
+from app.services.foods import find_by_spelling, find_by_words, lookup_by_name, per_100g, search_foods, serving_options
 from app.services.ledger.logs import localise, windows_for
 from app.services.ledger.meal_periods import detect_meal_period
 from app.services.nutrition.conversion import UnknownUnit, scale_per_100g, to_grams
@@ -53,11 +53,16 @@ def drafts_for(
     for parsed in segments:
         segment = parsed.source_text
         food = find_food(db, parsed.food_text) if parsed.food_text else None
+        respelled = None
+        if food is None and parsed.food_text:
+            respelled = food = find_by_spelling(db, parsed.food_text)
         if food is None:
             unmatched.append(segment)
             continue
         options = serving_options(food)
         warnings: list[str] = [extra_warning] if extra_warning else []
+        if respelled is not None:
+            warnings.append(f"You typed '{parsed.food_text}'. Check that {food.name} is right.")
         unit = parsed.unit or (options[0].unit if options else "g")
         quantity = parsed.quantity
         if not options and unit not in ("g", "ml"):
