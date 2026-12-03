@@ -54,6 +54,7 @@ class FoodDetail(FoodSummary):
 
 # ------------------------------------------------------------------ logs
 
+Place = Literal["home", "shop", "restaurant"]
 LogStatus = Literal["draft", "confirmed"]
 LogUnit = Literal["piece", "katori", "cup", "tbsp", "tsp", "plate", "bowl", "glass", "slice", "g", "ml"]
 
@@ -69,6 +70,7 @@ class FoodLogCreate(Schema):
     consumed_fraction: float = Field(default=1.0, ge=0, le=1)
     status: LogStatus = "confirmed"
     source: Literal["manual", "ai_text", "photo", "receipt", "voice", "barcode"] = "manual"
+    place: Place | None = None  # where the food came from
 
     @model_validator(mode="after")
     def _food_or_custom(self) -> FoodLogCreate:
@@ -92,6 +94,13 @@ class RepeatIn(Schema):
     meal_period: MealPeriod
 
 
+class HealthAlert(ResponseSchema):
+    kind: Literal["salt", "sugar", "fat", "energy"]
+    issue: str
+    risk: str
+    tip: str
+
+
 class FoodLogOut(ResponseSchema):
     id: uuid.UUID
     food_id: uuid.UUID | None
@@ -110,6 +119,8 @@ class FoodLogOut(ResponseSchema):
     nutrients: Nutrients
     confidence: Confidence
     data_source: str | None
+    place: Place | None = None
+    health_alerts: list[HealthAlert] = []  # filled when food is logged
     created_at: datetime
     updated_at: datetime
 
@@ -145,6 +156,7 @@ class DailyLedger(ResponseSchema):
     missed_meal_periods: list[str]
     uncertainty: Uncertainty
     guidance: list[str]
+    health_alerts: list[HealthAlert] = []
     logs_count: int
 
 

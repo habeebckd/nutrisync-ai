@@ -63,7 +63,7 @@ def test_analytics(client, register, seeded, onboard, db) -> None:
     assert body["days"][0]["consumed"]["kcal"] is None  # nothing logged is unknown, not zero
     assert body["averages"]["kcal"] == last["consumed"]["kcal"]
     assert body["food_diversity"] == 2
-    assert body["home_vs_ordered"] == {"home": 0, "ordered": 1, "other": 1}
+    assert body["home_vs_ordered"] == {"home": 0, "ordered": 1, "other": 1, "bought": 0}
     assert body["protein_trend"][-1]["value"] == last["consumed"]["protein_g"]
     month = client.get(f"{API}/analytics/summary", headers=mine, params={"range": "month", "end": "2026-01-31"}).json()
     assert len(month["days"]) == 30 and month["averages"]["kcal"] is None

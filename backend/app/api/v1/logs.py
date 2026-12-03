@@ -48,7 +48,7 @@ def create_log(
         log_service.require_allergy_ack(db, user, [item], acknowledge_allergens)
     log = log_service.create_log(db, user, body)
     db.commit()
-    return log_service.to_out(log)
+    return log_service.to_out_logged(db, log)
 
 
 @router.post("/repeat", response_model=list[FoodLogOut], status_code=status.HTTP_201_CREATED)
@@ -59,7 +59,7 @@ def repeat(
     log_service.require_allergy_ack(db, user, log_service.log_safety_items(db, sources), acknowledge_allergens)
     logs = log_service.repeat_logs(db, user, body.source_date, body.meal_period)
     db.commit()
-    return [log_service.to_out(log) for log in logs]
+    return [log_service.to_out_logged(db, log) for log in logs]
 
 
 @router.post("/parse-text", response_model=ParseTextOut)
@@ -109,7 +109,7 @@ def confirm(
         log_service.require_allergy_ack(db, user, log_service.log_safety_items(db, [log]), acknowledge_allergens)
     log = log_service.confirm_log(db, log)
     db.commit()
-    return log_service.to_out(log)
+    return log_service.to_out_logged(db, log)
 
 
 @ledger_router.get("/today", response_model=DailyLedger)

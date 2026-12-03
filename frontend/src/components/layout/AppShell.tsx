@@ -4,6 +4,7 @@ import { Toaster } from '@/components/feedback/states';
 import { Button } from '@/components/ui/button';
 import { useLogout } from '@/features/auth/hooks';
 import { AllergyConfirmDialog } from '@/features/log/AllergyConfirmDialog';
+import { HealthAlertDialog } from '@/features/log/HealthAlertDialog';
 import { Reminders } from '@/features/reminders/Reminders';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
@@ -119,6 +120,7 @@ export function AppShell() {
       </nav>
       <Toaster />
       <AllergyConfirmDialog />
+      <HealthAlertDialog />
     </div>
   );
 }

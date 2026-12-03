@@ -296,6 +296,15 @@ export type LogStatus = 'draft' | 'confirmed';
 export type LogSource = 'manual' | 'ai_text' | 'photo' | 'voice' | 'barcode' | 'order' | 'recipe';
 
 /** Inferred from `food_logs`. */
+export type FoodPlace = 'home' | 'shop' | 'restaurant';
+
+export interface HealthAlert {
+  kind: 'salt' | 'sugar' | 'fat' | 'energy';
+  issue: string;
+  risk: string;
+  tip: string;
+}
+
 export interface FoodLog {
   id: string;
   food_id: string | null;
@@ -316,6 +325,9 @@ export interface FoodLog {
   fat_g: number | null;
   fibre_g: number | null;
   confidence: Confidence;
+  place?: FoodPlace | null;
+  /** Filled only in the reply to logging food. */
+  health_alerts?: HealthAlert[];
 }
 
 export type LogInputSource = 'manual' | 'ai_text' | 'photo' | 'receipt' | 'voice' | 'barcode';
@@ -331,6 +343,7 @@ export interface CreateFoodLogRequest {
   consumed_fraction?: number;
   status?: LogStatus;
   source?: LogInputSource;
+  place?: FoodPlace;
 }
 
 export type UpdateFoodLogRequest = Partial<
@@ -377,6 +390,7 @@ export interface DailyLedger {
   missed_meal_periods?: MealPeriod[];
   uncertainty: { estimated_share: number; unknown_items: number };
   guidance: string[];
+  health_alerts?: HealthAlert[];
   logs_count: number;
 }
 
@@ -452,7 +466,7 @@ export interface AnalyticsSummary {
   days: AnalyticsDay[];
   averages: Nutrients;
   food_diversity: number;
-  home_vs_ordered: { home: number; ordered: number; other: number };
+  home_vs_ordered: { home: number; ordered: number; bought?: number; other: number };
   protein_trend: unknown;
   fibre_trend: unknown;
 }

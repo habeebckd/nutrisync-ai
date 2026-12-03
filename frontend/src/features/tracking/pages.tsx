@@ -265,6 +265,7 @@ export function AnalyticsPage() {
           }));
           const mix = [
             { name: 'Home', value: d.home_vs_ordered.home },
+            { name: 'Shop or restaurant', value: d.home_vs_ordered.bought ?? 0 },
             { name: 'Ordered', value: d.home_vs_ordered.ordered },
             { name: 'Other', value: d.home_vs_ordered.other },
           ];

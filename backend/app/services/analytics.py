@@ -29,6 +29,7 @@ class AnalyticsDay(ResponseSchema):
 
 
 class HomeVsOrdered(ResponseSchema):
+    bought: int = 0  # shop or restaurant, entered by hand
     home: int
     ordered: int
     other: int
@@ -110,13 +111,15 @@ def summary(db: Session, user: User, range_: Literal["week", "month"], end: date
         known = [v for d in days if (v := getattr(d.consumed, key)) is not None]
         averages[key] = round(sum(known) / len(known), 1) if known else None
     ordered = sum(log.source == "order" for log in logs)
-    home = sum(log.source == "recipe" for log in logs)
+    places = [(log.nutrition_snapshot or {}).get("place") for log in logs]
+    home = sum(log.source == "recipe" or (p == "home" and log.source != "order") for log, p in zip(logs, places, strict=True))
+    bought = sum(p in ("shop", "restaurant") and log.source not in ("recipe", "order") for log, p in zip(logs, places, strict=True))
     return AnalyticsSummary(
         range=range_,
         days=days,
         averages=Nutrients(**averages),
         food_diversity=len({_food_key(log) for log in logs}),
-        home_vs_ordered=HomeVsOrdered(home=home, ordered=ordered, other=len(logs) - home - ordered),
+        home_vs_ordered=HomeVsOrdered(home=home, ordered=ordered, bought=bought, other=len(logs) - home - ordered - bought),
         protein_trend=[TrendPoint(local_date=d.local_date, value=d.consumed.protein_g) for d in days],
         fibre_trend=[TrendPoint(local_date=d.local_date, value=d.consumed.fibre_g) for d in days],
     )
