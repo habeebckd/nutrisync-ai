@@ -48,6 +48,7 @@ UNIT_ALIASES = {
 FILLER = {"of", "some", "with", "plain", "the", "my", "i", "had", "ate", "eaten", "drank", "for", "and"}
 SPLIT_PATTERN = re.compile(r"\s*(?:,|;|\+|\n|&|\band\b|\bwith\b|\bplus\b)\s*", re.IGNORECASE)
 NUMBER_PATTERN = re.compile(r"^(\d+(?:\.\d+)?|\d+/\d+)$")
+BRACKETS = re.compile(r"\(([^()]*)\)")
 GLUED_UNIT = re.compile(r"^(\d+(?:\.\d+)?)(g|gm|gms|ml)$", re.IGNORECASE)
 LEADING_PHRASES = re.compile(r"^(?:i\s+(?:had|ate|drank)|had|ate|drank|for\s+\w+\s+i\s+had)\s+", re.IGNORECASE)
 
@@ -59,6 +60,7 @@ class ParsedSegment:
     unit: str | None
     food_text: str
     quantity_given: bool
+    note: str = ""  # words in brackets: shown to the person, never counted
 
 
 def _parse_number(token: str) -> float | None:
@@ -83,11 +85,32 @@ def singularise(word: str) -> str:
 
 def split_segments(text: str) -> list[str]:
     text = LEADING_PHRASES.sub("", text.strip())
-    return [s.strip(" .") for s in SPLIT_PATTERN.split(text) if s and s.strip(" .")]
+    # Words in brackets stay with their food instead of being cut at a comma or "and".
+    notes: list[str] = []
+
+    def keep(match: re.Match[str]) -> str:
+        notes.append(" ".join(match.group(1).split()))
+        return f"\x00{len(notes) - 1}\x00"
+
+    text = BRACKETS.sub(keep, text.replace("\x00", " "))
+    parts = [s.strip(" .") for s in SPLIT_PATTERN.split(text) if s and s.strip(" .")]
+    return [re.sub(r"\x00(\d+)\x00", lambda m: f"({notes[int(m.group(1))]})", s) for s in parts]
+
+
+def _quantity_first(tokens: list[str]) -> list[str]:
+    """'cheera 10 gram' and 'cheera 10g' -> quantity first."""
+    if len(tokens) >= 3 and tokens[-1].lower().strip(".") in UNIT_ALIASES and NUMBER_PATTERN.match(tokens[-2]):
+        return [*tokens[-2:], *tokens[:-2]]
+    if len(tokens) >= 2 and (GLUED_UNIT.match(tokens[-1]) or NUMBER_PATTERN.match(tokens[-1])):
+        return [tokens[-1], *tokens[:-1]]
+    return tokens
 
 
 def parse_segment(segment: str) -> ParsedSegment:
-    tokens = segment.replace("-", " ").split()
+    note = " ".join(n.strip() for n in BRACKETS.findall(segment) if n.strip())
+    tokens = BRACKETS.sub(" ", segment).replace("(", " ").replace(")", " ").replace("-", " ").split()
+    if not any(_parse_number(t) is not None or GLUED_UNIT.match(t) for t in tokens[:1]):
+        tokens = _quantity_first(tokens)
     quantity: float | None = None
     unit: str | None = None
     rest: list[str] = []
@@ -123,6 +146,7 @@ def parse_segment(segment: str) -> ParsedSegment:
         unit=unit,
         food_text=" ".join(rest).strip(),
         quantity_given=quantity is not None,
+        note=note,
     )
 
 

@@ -10,7 +10,7 @@ from app.models.food import Food
 from app.models.user import User
 from app.schemas.common import Nutrients
 from app.schemas.food import FoodLogDraft, ParseTextOut
-from app.services.foods import lookup_by_name, per_100g, search_foods, serving_options
+from app.services.foods import find_by_words, lookup_by_name, per_100g, search_foods, serving_options
 from app.services.ledger.logs import localise, windows_for
 from app.services.ledger.meal_periods import detect_meal_period
 from app.services.nutrition.conversion import UnknownUnit, scale_per_100g, to_grams
@@ -29,7 +29,7 @@ def find_food(db: Session, food_text: str) -> Food | None:
         matches = search_foods(db, q=name)
         if matches:
             return matches[0]
-    return None
+    return find_by_words(db, food_text)
 
 
 def parse_text(db: Session, user: User, text: str, now: datetime | None = None) -> ParseTextOut:
@@ -71,6 +71,8 @@ def drafts_for(
             grams = to_grams(quantity, unit, options)
         if grams.density_assumed:
             warnings.append("Assumed 1 ml = 1 g.")
+        if parsed.note:
+            warnings.append(f"Not counted: ({parsed.note}). Add it separately if you ate it too.")
         safety = evaluate(item_from_food(food), safety_ctx)
         warnings.extend(safety.reasons + safety.warnings)
         drafts.append(
